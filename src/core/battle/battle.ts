@@ -1,9 +1,10 @@
-import { COMBAT, FIELD, WAVE } from '../../data/balance'
+import { COMBAT, FIELD, MID_BOSS, SKILL_TIMING, WAVE } from '../../data/balance'
 import { ENEMIES } from '../../data/enemies'
-import { elementMultiplier } from '../element'
 import { createRng } from '../rng'
-import type { Element, UnitId } from '../types'
-import type { Battle, BattleEvent, BattleInput, Enemy, UnitState } from './types'
+import { checkLevelUp } from './cards'
+import { damageEnemy, distance, inField, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
+import { updateSkills, updateZones } from './skills'
+import type { Battle, BattleEvent, BattleInput, UnitState } from './types'
 import { updateWaves } from './waves'
 
 /** 전투는 항상 이 간격으로만 진행한다. */
@@ -23,6 +24,7 @@ export function createBattle(input: BattleInput): Battle {
     queue: [],
     wallHp: input.wallHp,
     wallMaxHp: input.wallHp,
+    shield: 0,
     units: input.units.map((u) => ({
       ...u,
       x: u.id === 'dog' ? FIELD.dogX : FIELD.companionX[slot++ % FIELD.companionX.length]!,
@@ -31,6 +33,14 @@ export function createBattle(input: BattleInput): Battle {
     })),
     enemies: [],
     shots: [],
+    zones: [],
+    strikes: [],
+    level: 1,
+    xp: 0,
+    skills: [],
+    offers: [],
+    rerollsLeft: input.rerolls,
+    buffs: { attack: 1, speed: 1 },
   }
 }
 
@@ -47,13 +57,18 @@ export function step(b: Battle): BattleEvent[] {
     events.push({ type: 'lost' })
     return events
   }
+  updateStatuses(b, events)
   for (const unit of b.units) attackWith(b, unit, events)
+  updateSkills(b, DT, events)
+  updateZones(b, events)
   moveShots(b, events)
   removeDead(b, events)
   if (b.wave === WAVE.count && b.queue.length === 0 && b.enemies.length === 0) {
     b.status = 'won'
     events.push({ type: 'won' })
+    return events
   }
+  checkLevelUp(b, events)
   return events
 }
 
@@ -66,52 +81,59 @@ function moveEnemies(b: Battle, events: BattleEvent[]): void {
     e.hp += maxHp - e.maxHp
     e.maxHp = maxHp
 
+    const factor = speedFactor(e)
+    if (factor === 0) continue
     const stopY = def.stopY ?? FIELD.wallY
-    e.y = Math.min(stopY, e.y + e.speed * DT)
+    e.y = Math.min(stopY, e.y + e.speed * factor * DT)
     if (e.y < stopY) continue
     e.attackIn -= DT
     if (e.attackIn > 0) continue
     e.attackIn += COMBAT.enemyAttackEvery
     const damage = e.damage * growth
-    b.wallHp -= damage
+    const blocked = Math.min(b.shield, damage)
+    b.shield -= blocked
+    b.wallHp -= damage - blocked
     events.push({ type: 'wall-hit', enemyId: e.id, damage, x: e.x, y: e.y })
   }
 }
 
 function attackWith(b: Battle, unit: UnitState, events: BattleEvent[]): void {
+  if (unit.attacksPerSec <= 0) return
   unit.cooldown -= DT
   if (unit.cooldown > 0) return
-  const target = nearestToWall(b)
-  if (!target) {
+  const targets = targetsByWall(b)
+  if (targets.length === 0) {
     unit.cooldown = 0
     return
   }
-  unit.cooldown += 1 / unit.attacksPerSec
-  const { shotSpeed } = COMBAT
-  const flight = Math.hypot(target.x - unit.x, target.y - unit.y) / shotSpeed
-  const dx = target.x - unit.x
-  const dy = target.y + target.speed * flight - unit.y
-  const length = Math.hypot(dx, dy) || 1
-  const crit = b.rng.next() < unit.critChance
-  b.shots.push({
-    id: b.nextId++,
-    owner: unit.id,
-    element: unit.element,
-    x: unit.x,
-    y: unit.y,
-    vx: (dx / length) * shotSpeed,
-    vy: (dy / length) * shotSpeed,
-    damage: unit.attack,
-    crit,
-  })
+  const speed = unit.attacksPerSec * b.buffs.speed * (1 + passiveTotal(b, 'attackSpeed', unit.id))
+  unit.cooldown += 1 / speed
+  const count = 1 + passiveTotal(b, 'extraShot', unit.id)
+  const pierce = passiveTotal(b, 'pierce', unit.id)
+  for (let i = 0; i < count; i++) {
+    // 적이 총알보다 적으면 남는 총알은 살짝 옆에서 나란히 쏜다
+    const target = targets[i % targets.length]!
+    const lane = Math.floor(i / targets.length)
+    const x = unit.x + Math.ceil(lane / 2) * (lane % 2 ? 1 : -1) * SKILL_TIMING.shotSpread
+    const flight = distance(target, { x, y: unit.y }) / COMBAT.shotSpeed
+    const dx = target.x - unit.x
+    const dy = target.y + target.speed * speedFactor(target) * flight - unit.y
+    const length = Math.hypot(dx, dy) || 1
+    b.shots.push({
+      id: b.nextId++,
+      owner: unit.id,
+      element: unit.element,
+      x,
+      y: unit.y,
+      vx: (dx / length) * COMBAT.shotSpeed,
+      vy: (dy / length) * COMBAT.shotSpeed,
+      damage: unit.attack * b.buffs.attack,
+      crit: b.rng.next() < unit.critChance,
+      pierce,
+      hitIds: [],
+    })
+  }
   events.push({ type: 'shoot', unit: unit.id })
-}
-
-/** 화면에 들어온 적 중 방어선에 가장 가까운 적. */
-function nearestToWall(b: Battle): Enemy | undefined {
-  let best: Enemy | undefined
-  for (const e of b.enemies) if (e.hp > 0 && e.y >= 0 && (!best || e.y > best.y)) best = e
-  return best
 }
 
 function moveShots(b: Battle, events: BattleEvent[]): void {
@@ -119,33 +141,22 @@ function moveShots(b: Battle, events: BattleEvent[]): void {
     s.x += s.vx * DT
     s.y += s.vy * DT
     const target = b.enemies.find(
-      (e) => e.hp > 0 && Math.hypot(e.x - s.x, e.y - s.y) <= e.radius + COMBAT.shotRadius,
+      (e) => e.hp > 0 && !s.hitIds.includes(e.id) && distance(e, s) <= e.radius + COMBAT.shotRadius,
     )
     if (target) {
       damageEnemy(b, target, s.damage, { unit: s.owner, element: s.element, crit: s.crit }, events)
-      return false
+      s.hitIds.push(target.id)
+      if (s.pierce-- <= 0) return false
     }
-    return s.x > 0 && s.x < FIELD.width && s.y > FIELD.spawnY
+    return inField(s.x, s.y)
   })
-}
-
-function damageEnemy(
-  _b: Battle,
-  e: Enemy,
-  amount: number,
-  by: { unit: UnitId; element: Element | null; crit: boolean },
-  events: BattleEvent[],
-): void {
-  const multiplier = elementMultiplier(by.element, e.element)
-  const damage = amount * multiplier * (by.crit ? COMBAT.critMultiplier : 1)
-  e.hp -= damage
-  events.push({ type: 'hit', enemyId: e.id, unit: by.unit, damage, crit: by.crit, multiplier, x: e.x, y: e.y })
 }
 
 function removeDead(b: Battle, events: BattleEvent[]): void {
   if (!b.enemies.some((e) => e.hp <= 0)) return
   b.enemies = b.enemies.filter((e) => {
     if (e.hp > 0) return true
+    b.xp += e.role === 'normal' ? ENEMIES[e.kind].xp : MID_BOSS.xp
     events.push({ type: 'kill', enemyId: e.id, kind: e.kind, role: e.role, x: e.x, y: e.y })
     return false
   })

@@ -31,6 +31,18 @@ export interface BattleInput {
   rerolls: number
 }
 
+export type StatusKind = 'slow' | 'freeze' | 'stun' | 'burn' | 'push'
+
+/** 적에게 걸린 상태. burn은 초당 피해, slow는 줄어드는 속도 비율을 value에 담는다. */
+export interface ActiveStatus {
+  kind: Exclude<StatusKind, 'push'>
+  until: number
+  value: number
+  unit: UnitId
+  element: Element | null
+  nextTick: number
+}
+
 export interface Enemy {
   id: number
   kind: EnemyKind
@@ -48,6 +60,7 @@ export interface Enemy {
   radius: number
   age: number
   attackIn: number
+  statuses: ActiveStatus[]
 }
 
 export interface UnitState extends UnitStats {
@@ -66,7 +79,53 @@ export interface Shot {
   vy: number
   damage: number
   crit: boolean
+  /** 앞으로 더 뚫을 수 있는 적의 수 */
+  pierce: number
+  hitIds: number[]
 }
+
+export interface Zone {
+  id: number
+  skill: string
+  unit: UnitId
+  x: number
+  y: number
+  radius: number
+  dps: number
+  until: number
+  nextTick: number
+}
+
+export interface SkillState {
+  id: string
+  owner: UnitId
+  rank: number
+  cooldown: number
+}
+
+/** 연타 스킬의 남은 타격 */
+export interface PendingStrike {
+  at: number
+  skill: string
+  left: number
+}
+
+export interface CardOffer {
+  kind: 'new' | 'upgrade' | 'link' | 'filler'
+  id: string
+  name: string
+  desc: string
+  owner: UnitId | null
+  tag: 'attack' | 'defense'
+  /** 고르면 되는 단계 */
+  rank: number
+  /** 속성 탄환의 속성 */
+  element?: Element
+  /** 이번 적에게 지금보다 불리해지는 속성 탄환 */
+  worse?: boolean
+}
+
+export type CardStyle = 'attack' | 'defense' | 'balanced'
 
 export interface QueuedSpawn {
   at: number
@@ -92,6 +151,17 @@ export interface Battle {
   units: UnitState[]
   enemies: Enemy[]
   shots: Shot[]
+  zones: Zone[]
+  strikes: PendingStrike[]
+  /** 방어선 체력보다 먼저 깎이는 보호막 */
+  shield: number
+  level: number
+  xp: number
+  skills: SkillState[]
+  offers: CardOffer[]
+  rerollsLeft: number
+  /** 이번 판에만 붙는 공격력, 공격 속도 배수 */
+  buffs: { attack: number; speed: number }
 }
 
 export type BattleEvent =
@@ -101,5 +171,7 @@ export type BattleEvent =
   | { type: 'hit'; enemyId: number; unit: UnitId; damage: number; crit: boolean; multiplier: number; x: number; y: number }
   | { type: 'kill'; enemyId: number; kind: EnemyKind; role: EnemyRole; x: number; y: number }
   | { type: 'wall-hit'; enemyId: number; damage: number; x: number; y: number }
+  | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[] }
+  | { type: 'level-up'; level: number }
   | { type: 'won' }
   | { type: 'lost' }

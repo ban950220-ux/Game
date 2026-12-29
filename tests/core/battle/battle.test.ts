@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { createBattle } from '../../../src/core/battle/battle'
 import type { BattleInput } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
+import { ENEMIES } from '../../../src/data/enemies'
 import { emptyField, HUGE, makeInput, makePlan, makeUnit, playToEnd, run } from '../../helpers'
 
 const spawns = (input: BattleInput) => playToEnd(input).events.filter((e) => e.type === 'spawn')
@@ -54,6 +55,21 @@ test('메인 보스가 없으면 10웨이브에 가장 많은 적이 몰려온�
       events.filter((e) => e.type === 'spawn' && e.role === 'normal' && e.wave === i + 1).length)
     expect(Math.max(...hp)).toBe(hp[9])
   }
+})
+
+test('마지막 웨이브는 수만 많은 것이 아니라 체력 총량도 바로 앞보다 훨씬 크다', () => {
+  const total = [0, 0]
+  for (let seed = 1; seed <= 20; seed++) {
+    for (const e of spawns(makeInput({ seed, attack: HUGE }))) {
+      if (e.wave >= 9) total[e.wave - 9]! += ENEMIES[e.kind].hp
+    }
+  }
+  expect(total[1]! / total[0]!).toBeGreaterThan(1.5)
+})
+
+test('모두 잡으면 22초를 기다리지 않고 다음 웨이브가 온다', () => {
+  // 22초씩 다 기다리면 10웨이브는 빨라도 198초에 시작한다
+  expect(playToEnd(makeInput({ attack: HUGE })).battle.time).toBeLessThan(198)
 })
 
 test('적이 남아 있어도 22초가 지나면 다음 웨이브가 온다', () => {

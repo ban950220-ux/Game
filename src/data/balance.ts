@@ -42,11 +42,62 @@ export const WAVE = {
 
 export const ENEMY_HP = { base: 20, perStage: 1.22, perWave: 0.12 }
 export const ENEMY_DAMAGE = { perStage: 1.2 }
-export const MID_BOSS = { hp: 12, damage: 4, speed: 0.7, size: 2 }
+export const MID_BOSS = { hp: 12, damage: 4, speed: 0.7, size: 2, xp: 20 }
+/** 보스는 얼리기, 기절, 느려짐, 밀치기를 이만큼만 받는다 */
+export const BOSS_CONTROL = 0.5
 
 export const ENEMY = {
-  blanket: { hp: 3, speed: 14, damage: 2, radius: 24, pack: 1, weight: 3 },
-  dust: { hp: 0.6, speed: 26, damage: 0.5, radius: 14, pack: 4, weight: 3 },
-  ramen: { hp: 1.6, speed: 18, damage: 1.5, radius: 20, pack: 1, weight: 2, growPerSec: 0.03, growMax: 2 },
-  bug: { hp: 0.9, speed: 22, damage: 0.6, radius: 16, pack: 1, weight: 2, stopY: 160 },
+  blanket: { hp: 3, speed: 14, damage: 2, radius: 24, pack: 1, xp: 5, weight: 3 },
+  dust: { hp: 0.6, speed: 26, damage: 0.5, radius: 14, pack: 4, xp: 1, weight: 3 },
+  ramen: { hp: 1.6, speed: 18, damage: 1.5, radius: 20, pack: 1, xp: 3, weight: 2, growPerSec: 0.03, growMax: 2 },
+  bug: { hp: 0.9, speed: 22, damage: 0.6, radius: 16, pack: 1, xp: 2, weight: 2, stopY: 160 },
+}
+
+export const CARD = {
+  xpBase: 6,
+  xpGrowth: 1.28,
+  offers: 3,
+  maxRank: 3,
+  /** 강화 한 단계마다 처음 위력의 이만큼 더 세진다 */
+  powerPerRank: 0.4,
+  /** 해금 레벨이 높은 카드일수록 자주 나온다 */
+  weight: { 1: 1, 10: 1.3, 25: 1.7, 40: 2.2 },
+  repair: 0.15,
+  snackAttack: 0.05,
+  wagSpeed: 0.05,
+}
+
+/** 연타의 간격, 지속 피해가 들어가는 간격, 여러 발을 쏠 때 총알 사이 간격 */
+export const SKILL_TIMING = { hitEvery: 0.14, tickEvery: 0.5, shotSpread: 14 }
+
+/** power는 주인 공격력의 배수, cooldown과 duration은 초, slow의 value는 줄어드는 속도 비율 */
+export const SKILL = {
+  dog1: { value: 1 },
+  dog10: { value: 1 },
+  dog25: { value: 0.25 },
+  dog40: { cooldown: 10, power: 7, radius: 46 },
+  owl1: { cooldown: 3.5, power: 2.4, status: { duration: 2, value: 0.35 } },
+  owl10: { cooldown: 7, power: 1.8, radius: 75, status: { duration: 2, value: 0.35 } },
+  owl25: { cooldown: 12, power: 0.8, status: { duration: 4, value: 0.45 } },
+  owl40: { cooldown: 18, power: 1, status: { duration: 2.5 } },
+  chick1: { cooldown: 3.5, power: 1.4, status: { duration: 4, value: 0.5 } },
+  chick10: { cooldown: 6, power: 2.4, radius: 55 },
+  chick25: { cooldown: 8, power: 2.6, radius: 26, status: { duration: 3, value: 0.5 } },
+  chick40: { cooldown: 13, power: 6, radius: 110 },
+  mole1: { cooldown: 4, power: 2, status: { duration: 0, value: 45 } },
+  mole10: { cooldown: 7, power: 5.5 },
+  mole25: { cooldown: 14, ratio: 0.12 },
+  mole40: { cooldown: 15, power: 2, status: { duration: 1.2 } },
+  sparrow1: { cooldown: 3, power: 0.6, hits: 5 },
+  sparrow10: { cooldown: 5, power: 1.8, count: 3 },
+  sparrow25: { value: 1 },
+  sparrow40: { cooldown: 13, power: 0.7, hits: 4 },
+  worm1: { cooldown: 3.5, power: 0.6, status: { duration: 5, value: 0.8 } },
+  worm10: { cooldown: 5, power: 2.4, radius: 20 },
+  worm25: { cooldown: 9, power: 0.9, radius: 62, duration: 5 },
+  worm40: { cooldown: 12, power: 5.2, radius: 100 },
+  cat1: { cooldown: 3.5, power: 3.2 },
+  cat10: { cooldown: 6, power: 2.2, count: 3 },
+  cat25: { value: 0.25 },
+  cat40: { cooldown: 12, power: 2.6, radius: 90, status: { duration: 1.8 } },
 }

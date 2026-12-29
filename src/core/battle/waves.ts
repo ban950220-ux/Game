@@ -27,6 +27,7 @@ export function spawnEnemy(
     radius: def.radius * (boss ? MID_BOSS.size : 1),
     age: 0,
     attackIn: COMBAT.enemyAttackEvery,
+    statuses: [],
   }
   b.enemies.push(enemy)
   return enemy

@@ -1,4 +1,6 @@
 import { createBattle, STEPS_PER_SEC, step } from '../src/core/battle/battle'
+import { autoPick, pickCard } from '../src/core/battle/cards'
+import { unlockedSkills } from '../src/data/companions'
 import type { Battle, BattleEvent, BattleInput, StagePlan, UnitStats } from '../src/core/battle/types'
 import type { Element, UnitId } from '../src/core/types'
 
@@ -40,13 +42,28 @@ export function run(b: Battle, seconds: number): BattleEvent[] {
   return events
 }
 
-/** 끝날 때까지 돌린다. 게임 시간 20분이 지나도 안 끝나면 실패로 본다. */
+/** 끝날 때까지 카드를 자동으로 고르며 돌린다. 게임 시간 20분이 지나도 안 끝나면 실패로 본다. */
 export function playToEnd(input: BattleInput): { battle: Battle; events: BattleEvent[] } {
   const battle = createBattle(input)
   const events: BattleEvent[] = []
   for (let i = 0; i < 20 * 60 * STEPS_PER_SEC; i++) {
     if (battle.status === 'won' || battle.status === 'lost') return { battle, events }
+    if (battle.status === 'choosing') pickCard(battle, autoPick(battle.offers, 'balanced'))
     events.push(...step(battle))
   }
   throw new Error(`20분이 지나도 끝나지 않았다 (웨이브 ${battle.wave}, 남은 적 ${battle.enemies.length})`)
+}
+
+/** 레벨에 맞게 해금된 스킬까지 갖춘 팀. */
+export function teamAt(levels: Partial<Record<UnitId, number>>): UnitStats[] {
+  return Object.entries(levels).map(([id, level]) =>
+    makeUnit(id as UnitId, { level, skills: unlockedSkills(id as UnitId, level) }))
+}
+
+/** 카드를 고르는 중인 판. */
+export function choosing(over: InputOver = {}): Battle {
+  const b = emptyField({ units: teamAt({ dog: 40, owl: 40, cat: 40 }), ...over })
+  b.xp = 1e4
+  run(b, 0.1)
+  return b
 }

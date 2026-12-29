@@ -10,6 +10,7 @@ export interface EnemyDef {
   /** 한 번에 나오는 수 */
   pack: number
   weight: number
+  xp: number
   /** 살아 있는 동안 커지는 적 */
   growPerSec?: number
   growMax?: number
