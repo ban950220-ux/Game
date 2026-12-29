@@ -1,2 +1,52 @@
-/** 조정할 숫자는 모두 이 파일에 둔다. */
+/** 조정할 숫자는 모두 이 파일에 둔다. 시간은 초, 거리는 전장 좌표(가로 420, 세로 400) 기준이다. */
 export const ELEMENT = { strong: 1.5, weak: 0.75 }
+
+export const FIELD = {
+  width: 420,
+  spawnY: -30,
+  /** 적이 나오는 가로 범위 */
+  spawnLeft: 50,
+  spawnRight: 370,
+  /** 적이 방어선에 닿는 높이 */
+  wallY: 352,
+  unitY: 392,
+  dogX: 210,
+  companionX: [128, 292, 56, 364],
+}
+
+export const COMBAT = {
+  critMultiplier: 2,
+  shotSpeed: 560,
+  shotRadius: 7,
+  /** 적이 방어선을 때리는 간격 */
+  enemyAttackEvery: 1,
+}
+
+export const WAVE = {
+  count: 10,
+  /** 적이 남아 있어도 이 시간이 지나면 다음 웨이브가 온다 */
+  every: 22,
+  /** 모두 잡았을 때 다음 웨이브까지 쉬는 시간 */
+  gapAfterClear: 1,
+  /** 한 웨이브의 적이 나뉘어 나오는 시간 */
+  spawnSpan: 12,
+  /** 한 웨이브에 나올 적의 양. 적 하나는 체력 배수만큼 쓴다 */
+  budget: 5,
+  budgetPerWave: 1.2,
+  midBossWave: 5,
+  midBossBudget: 0.5,
+  lastBudget: 1.7,
+  /** 마지막 웨이브에서 먼지 뭉치 떼가 차지하는 몫 */
+  lastDustShare: 0.5,
+}
+
+export const ENEMY_HP = { base: 20, perStage: 1.22, perWave: 0.12 }
+export const ENEMY_DAMAGE = { perStage: 1.2 }
+export const MID_BOSS = { hp: 12, damage: 4, speed: 0.7, size: 2 }
+
+export const ENEMY = {
+  blanket: { hp: 3, speed: 14, damage: 2, radius: 24, pack: 1, weight: 3 },
+  dust: { hp: 0.6, speed: 26, damage: 0.5, radius: 14, pack: 4, weight: 3 },
+  ramen: { hp: 1.6, speed: 18, damage: 1.5, radius: 20, pack: 1, weight: 2, growPerSec: 0.03, growMax: 2 },
+  bug: { hp: 0.9, speed: 22, damage: 0.6, radius: 16, pack: 1, weight: 2, stopY: 160 },
+}
