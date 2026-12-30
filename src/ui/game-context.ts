@@ -1,6 +1,7 @@
 import { createContext } from 'preact'
 import { useContext } from 'preact/hooks'
 import type { Session } from '../app/session'
+import type { SoundName } from '../app/sound'
 import type { Store } from '../app/store'
 import type { Action, Moment } from '../core/game'
 import type { Pull } from '../core/gacha'
@@ -14,6 +15,7 @@ export type Modal =
   | { kind: 'settings' | 'odds' | 'target' | 'mission-form' }
   | { kind: 'remove-mission'; mission: MissionDef }
   | { kind: 'pulls'; pulls: Pull[]; title: string }
+  | { kind: 'import'; backup: GameState }
 
 export interface Game {
   store: Store
@@ -23,6 +25,7 @@ export interface Game {
   at: Moment
   dispatch(action: Action): void
   show(modal: Modal | null): void
+  play(sound: SoundName): void
   /** 전투 흐름이 바뀐 것을 화면에 알린다 */
   refresh(): void
 }

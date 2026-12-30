@@ -90,3 +90,15 @@ for (const [name, width, height] of [['작은 폰', 360, 640], ['큰 폰', 430, 
     }
   })
 }
+
+test('화면 크기가 잠깐 0이 되어도 멈추지 않고 이어서 한다', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: '바로 출전' }).click()
+  const time = async () => Number(await page.getByTestId('battle').getAttribute('data-time'))
+  const app = page.locator('#app')
+  await app.evaluate((el) => { el.style.display = 'none' })
+  await page.waitForTimeout(300)
+  await app.evaluate((el) => { el.style.display = '' })
+  const before = await time()
+  await expect.poll(time).toBeGreaterThan(before + 1)
+})

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks'
+import { actionSound } from '../app/battleSounds'
 import { currentMoment } from '../app/clock'
-import { seedSource } from '../app/params'
+import { exposeForTests, seedSource } from '../app/params'
 import { Session } from '../app/session'
+import { Speaker } from '../app/sound'
 import type { Store } from '../app/store'
 import { keepScreenOn } from '../app/wakeLock'
 import { pendingIdle } from '../core/game'
@@ -13,6 +15,7 @@ import { BattleArea } from './BattleArea'
 import { CardPicker } from './CardPicker'
 import { Dialog } from './Dialog'
 import { IdleGold } from './dialogs/IdleGold'
+import { ImportBackup } from './dialogs/ImportBackup'
 import { ConfirmRemove, MissionForm } from './dialogs/MissionForm'
 import { Odds } from './dialogs/Odds'
 import { Pulls } from './dialogs/Pulls'
@@ -32,6 +35,7 @@ const PANELS = { upgrade: Upgrade, team: Team, mission: Mission, gacha: Gacha }
 
 export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; notice: 'broken' | 'no-storage' | null }) {
   const session = useMemo(() => new Session(store, { moment: currentMoment, seed: seedSource() }), [store])
+  const speaker = useMemo(() => new Speaker(), [])
   const [, refresh] = useReducer((n: number, _: void) => n + 1, 0)
   const [menu, setMenu] = useState<MenuId>('upgrade')
   const [wide, setWide] = useState(false)
@@ -41,6 +45,8 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
   const awayRef = useRef(false)
 
   useEffect(() => store.subscribe(refresh), [store])
+  useEffect(() => speaker.listen(), [speaker])
+  useEffect(() => exposeForTests(session), [session])
 
   useEffect(() => {
     let ticks = 0
@@ -72,6 +78,7 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
   }, [store])
 
   const { state } = store
+  speaker.on = state.settings.sound && !store.replaced
   const awake = state.settings.keepAwake && !store.replaced
   useEffect(() => (awake ? keepScreenOn() : undefined), [awake])
 
@@ -92,8 +99,14 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
     store, state, session, refresh,
     at: currentMoment(),
     look: { gun: equippedItem(state, 'gun')?.kind ?? null, scarf: equippedItem(state, 'scarf')?.kind ?? null },
-    dispatch: (action) => store.dispatch(action),
+    dispatch: (action) => {
+      const before = store.state
+      store.dispatch(action)
+      const sound = actionSound(action.type)
+      if (sound && store.state !== before) speaker.play(sound)
+    },
     show: setModal,
+    play: (sound) => speaker.play(sound),
   }
   const Panel = PANELS[menu]
   const choosing = session.battle.status === 'choosing' && session.phase === 'battle'
@@ -106,6 +119,7 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
       pulls = opened.pulls
       return opened.state
     })
+    speaker.play('open')
     setModal({ kind: 'pulls', pulls, title: '환영 택배' })
   }
   // 한 번에 하나만 띄운다
@@ -153,6 +167,7 @@ function ModalView({ modal }: { modal: Modal }) {
     case 'odds': return <Odds />
     case 'target': return <Target />
     case 'mission-form': return <MissionForm />
+    case 'import': return <ImportBackup backup={modal.backup} />
     case 'remove-mission': return <ConfirmRemove mission={modal.mission} />
     case 'pulls': return <Pulls key={modal.pulls} pulls={modal.pulls} title={modal.title} />
   }

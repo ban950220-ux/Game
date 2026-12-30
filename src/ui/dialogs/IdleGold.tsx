@@ -9,7 +9,7 @@ import { useGame } from '../game-context'
 import { Coin } from '../icons'
 
 export function IdleGold({ onDone }: { onDone(): void }) {
-  const { state, store } = useGame()
+  const { state, store, play } = useGame()
   // 창을 열어 둔 동안에도 골드는 계속 쌓인다
   const [, tick] = useReducer((n: number, _: void) => n + 1, 0)
   useEffect(() => {
@@ -22,6 +22,7 @@ export function IdleGold({ onDone }: { onDone(): void }) {
   const receive = () => {
     store.dispatch({ type: 'collect-idle', at: currentMoment() })
     store.save()
+    play('coin')
     onDone()
   }
   return (

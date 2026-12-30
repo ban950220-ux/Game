@@ -1,3 +1,5 @@
+import type { Session } from './session'
+
 const params = new URLSearchParams(location.search)
 
 /** 검사할 때 쓰는 주소 값: ?speed=20 은 빨리 감는다. */
@@ -8,4 +10,15 @@ export function seedSource(): () => number {
   if (!params.has('seed')) return () => Math.floor(Math.random() * 2 ** 32)
   let next = Number(params.get('seed')) || 0
   return () => next++
+}
+
+declare global {
+  interface Window {
+    /** 주소에 seed를 붙였을 때만 있다. 화면 검사가 전투를 들여다볼 때 쓴다 */
+    guardDog?: { session: Session }
+  }
+}
+
+export function exposeForTests(session: Session): void {
+  if (params.has('seed')) window.guardDog = { session }
 }

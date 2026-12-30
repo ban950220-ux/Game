@@ -3,7 +3,7 @@ import type { Battle, BattleEvent, Enemy, Shot, UnitState } from '../core/battle
 import type { Element, UnitId } from '../core/types'
 import { SKILLS } from '../data/companions'
 import { FIELD } from '../data/balance'
-import { ELEMENT_IDS, ELEMENTS } from '../data/elements'
+import { ELEMENTS } from '../data/elements'
 import { BOSSES } from '../data/enemies'
 import { SPECIALS } from '../data/specials'
 import { formatNumber } from '../ui/format'
@@ -12,6 +12,9 @@ import { dogSprite, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites
 
 /** 전투 그림의 기준 크기. 실제 화면에는 비율대로 늘려 그린다. */
 export const VIEW = { width: 420, height: 460 }
+
+/** 크게 볼 때 쓰는 긴 방 그림(420x900)의 높이 */
+const TALL_ROOM_HEIGHT = 900
 
 const INK = '#2c1d3a'
 const CREAM = '#fffaf0'
@@ -89,9 +92,9 @@ export class BattleView {
   private readonly callout = new Map<UnitId, { text: string; at: number }>()
   private wallHitAt = -9
   private numberSide = 0
-  private readonly icons = Object.fromEntries(
-    ELEMENT_IDS.map((e) => [e, new Path2D(ELEMENT_ICONS[e])]),
-  ) as Record<Element, Path2D>
+  /** 한 번 그려 둔 배지, 막대, 쿠션과 그때의 화면 배율 */
+  private readonly stamps = new Map<string, HTMLCanvasElement>()
+  private stampScale = 0
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   constructor(private readonly bank: SpriteBank) {}
@@ -193,8 +196,8 @@ export class BattleView {
     this.fx = this.fx.filter((f) => now - f.at < LIFE[f.kind])
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     ctx.lineJoin = ctx.lineCap = 'round'
-    if (scene.height === VIEW.height) this.sprite(ctx, 'bedroom', 0, 0, VIEW.width, scale)
-    else ctx.drawImage(this.bank.get('bedroom-tall', VIEW.width * scale), 0, 0, VIEW.width, scene.height)
+    if (scene.height === VIEW.height) this.bank.draw(ctx, 'bedroom', 0, 0, VIEW.width, scale)
+    else this.tallRoom(ctx, scene)
     this.drawZones(ctx, b)
     const tint = this.fx.findLast((f) => f.kind === 'tint')
     if (tint && !this.calm) {
@@ -208,7 +211,7 @@ export class BattleView {
     for (const u of b.units) if (u.id !== 'dog') this.drawUnit(ctx, b, u, scene)
     const napping = b.status === 'lost'
     if (!napping) this.drawDog(ctx, b, scene)
-    this.drawCushions(ctx, now, scene.menu)
+    this.drawCushions(ctx, scene)
     if (napping) this.drawDog(ctx, b, scene)
     if (b.status === 'running' || b.status === 'choosing') for (const s of b.shots) drawShot(ctx, s, lead, this.at)
     for (const f of this.fx) this.drawFx(ctx, f, now)
@@ -230,9 +233,12 @@ export class BattleView {
     this.banner.at = -9
   }
 
-  private sprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, width: number, scale: number, white = false) {
-    const image = this.bank.get(name, width * scale, white)
-    ctx.drawImage(image, x, y, width, (width * image.height) / image.width)
+  /** 긴 방 그림을 화면 높이에 맞춰 늘린다. */
+  private tallRoom(ctx: CanvasRenderingContext2D, { height, scale }: Scene): void {
+    ctx.save()
+    ctx.scale(1, height / TALL_ROOM_HEIGHT)
+    this.bank.draw(ctx, 'bedroom-tall', 0, 0, VIEW.width, scale)
+    ctx.restore()
   }
 
   /** 발끝을 (x, foot)에 두고 그린다. squash가 1보다 크면 위로 늘어난다. */
@@ -244,13 +250,14 @@ export class BattleView {
     ctx.translate(x, foot)
     ctx.rotate(tilt)
     ctx.scale(1 / squash, squash)
-    this.sprite(ctx, name, -size / 2, -size * SPRITE_FOOT, size, scale, white)
+    this.bank.draw(ctx, name, -size / 2, -size * SPRITE_FOOT, size, scale, white)
     ctx.restore()
   }
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, scale: number, now: number): void {
     const boss = e.role !== 'normal'
-    const growth = 1 + (e.maxHp / e.baseHp - 1) * 0.5
+    // 4%씩 커진다. 그래야 미리 그려 둔 그림을 여러 적이 함께 쓴다
+    const growth = Math.round((1 + (e.maxHp / e.baseHp - 1) * 0.5) * 25) / 25
     const size = e.radius * (e.boss ? BOSS_SIZE[e.boss] : ENEMY_SIZE[e.kind]) * growth * this.at.enemyScale
     const still = speedFactor(e) === 0
     const phase = now * (e.kind === 'dust' ? 11 : 6) + e.id * 1.7
@@ -258,9 +265,10 @@ export class BattleView {
     const bite = Math.max(0, 1 - (now - (this.biteAt.get(e.id) ?? -9)) / 0.18)
     const hit = !boss && now - (this.hitAt.get(e.id) ?? -9) < 0.07
     const foot = this.at.toY(e.y) + e.radius * 0.95 - hop + bite * 10
-    this.standing(ctx, `${e.boss ?? e.kind}-${e.element}`, e.x, foot, size, scale, {
-      squash: still || this.calm ? 1 : 1 + Math.sin(phase) * 0.035, white: hit,
-    })
+    const name = `${e.boss ?? e.kind}-${e.element}`
+    const squash = still || this.calm ? 1 : 1 + Math.sin(phase) * 0.035
+    if (boss) this.standing(ctx, name, e.x, foot, size, scale, { squash })
+    else this.bank.drawMany(ctx, name, e.x, foot, size, scale, squash, hit)
 
     const tall = e.boss === 'warm-blanket-king' ? 1.9 : e.boss ? 1.6 : e.kind === 'ramen' ? 2 : 1.35
     const top = this.at.toY(e.y) - e.radius * tall * growth * this.at.enemyScale - hop
@@ -268,26 +276,65 @@ export class BattleView {
     const width = boss ? 84 : Math.max(24, e.radius * 1.7)
     if (boss || e.hp < e.maxHp) {
       const h = boss ? 9 : 6
-      bar(ctx, e.x - width / 2, top - h, width, h, e.hp / e.maxHp, boss ? '#ff9d3d' : '#e5484d')
+      this.drawBar(ctx, e.x - width / 2, top - h, width, h, e.hp / e.maxHp, boss ? '#ff9d3d' : '#e5484d', scale)
     }
     if (e.boss) label(ctx, BOSSES[e.boss].name, e.x, top - 14, 15, '#ffe0a8')
-    this.drawElement(ctx, e.element, e.x - width / 2 - 2, top - (boss ? 4.5 : 3), boss ? 11 : 7.5)
+    this.drawElement(ctx, e.element, e.x - width / 2 - 2, top - (boss ? 4.5 : 3), boss ? 11 : 7.5, scale)
   }
 
-  private drawElement(ctx: CanvasRenderingContext2D, element: Element, x: number, y: number, r: number): void {
-    ctx.fillStyle = ELEMENTS[element].color
-    ctx.strokeStyle = INK
-    ctx.lineWidth = r * 0.28
-    circle(ctx, x, y, r)
-    ctx.fill()
-    ctx.stroke()
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(r / 30, r / 30)
-    ctx.translate(-24, -24)
-    ctx.fillStyle = '#ffffff'
-    ctx.fill(this.icons[element])
-    ctx.restore()
+  private drawElement(ctx: CanvasRenderingContext2D, element: Element, x: number, y: number, r: number, scale: number): void {
+    const half = r * 1.2
+    this.stamp(ctx, `${element}-${r}`, x - half, y - half, half * 2, half * 2, scale, (c) => {
+      c.translate(half, half)
+      c.fillStyle = ELEMENTS[element].color
+      c.strokeStyle = INK
+      c.lineWidth = r * 0.28
+      circle(c, 0, 0, r)
+      c.fill()
+      c.stroke()
+      c.scale(r / 30, r / 30)
+      c.translate(-24, -24)
+      c.fillStyle = '#ffffff'
+      c.fill(new Path2D(ELEMENT_ICONS[element]))
+    })
+  }
+
+  /** 체력 막대 */
+  private drawBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ratio: number, color: string, scale: number): void {
+    this.stamp(ctx, `bar-${w}-${h}`, x, y, w, h, scale, (c) => {
+      c.fillStyle = INK
+      c.beginPath()
+      c.roundRect(0, 0, w, h, h / 2)
+      c.fill()
+    })
+    ctx.fillStyle = color
+    ctx.fillRect(x + 2, y + 1.5, Math.max(0, Math.min(1, ratio)) * (w - 4), h - 3)
+  }
+
+  /**
+   * 모양이 변하지 않는 그림을 한 번만 그려 두고, 화면 점에 딱 맞게 붙인다. 왼쪽 위가 (x, y), 크기가 w x h다.
+   * 도형을 매번 새로 그리는 것보다 훨씬 빠르다. ctx에는 scale만 걸려 있어야 한다.
+   */
+  private stamp(
+    ctx: CanvasRenderingContext2D, key: string, x: number, y: number, w: number, h: number, scale: number,
+    paint: (c: CanvasRenderingContext2D) => void,
+  ): void {
+    if (scale !== this.stampScale) {
+      this.stamps.clear()
+      this.stampScale = scale
+    }
+    let image = this.stamps.get(key)
+    if (!image) {
+      image = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * scale), height: Math.ceil(h * scale) })
+      const c = image.getContext('2d')!
+      c.scale(scale, scale)
+      c.lineJoin = c.lineCap = 'round'
+      paint(c)
+      this.stamps.set(key, image)
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.drawImage(image, Math.round(x * scale), Math.round(y * scale))
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
   }
 
   private drawStatus(ctx: CanvasRenderingContext2D, e: Enemy, top: number, now: number): void {
@@ -370,41 +417,18 @@ export class BattleView {
     const foot = name === 'dog-nap' ? this.at.cushionTop + 12 : this.at.foot - (isDog ? 0 : 4) + kick * 3
     this.standing(ctx, name, u.x, foot, UNIT_SIZE[u.id], scale, { squash: breathe - kick * 0.05, tilt: isDog ? -kick * 0.03 : 0 })
     if (isDog && kick > 0.35 && b.status !== 'won' && b.status !== 'lost') star(ctx, u.x + 66, foot - 82, 13, '#ffe45c')
-    if (u.element && b.status === 'running') this.drawElement(ctx, u.element, u.x - (isDog ? 52 : 28), this.at.cushionTop - 8, 9)
+    if (u.element && b.status === 'running') this.drawElement(ctx, u.element, u.x - (isDog ? 52 : 28), this.at.cushionTop - 8, 9, scale)
   }
 
-  private drawCushions(ctx: CanvasRenderingContext2D, now: number, menu: number | null): void {
+  private drawCushions(ctx: CanvasRenderingContext2D, { now, menu, scale }: Scene): void {
     const shake = this.calm ? 0 : Math.max(0, 1 - (now - this.wallHitAt) / 0.2) * Math.sin(now * 90) * 2.5
-    CUSHIONS.forEach(([bright, plain], i) => {
-      const on = menu === i
-      const x = 3 + i * 104 + shake
-      const y = this.at.cushionTop - (on ? 8 : 0)
-      const h = on ? 62 : 54
-      ctx.beginPath()
-      ctx.roundRect(x, y, 102, h, 19)
-      ctx.fillStyle = on || menu === null ? bright : plain
-      ctx.fill()
-      ctx.save()
-      ctx.clip()
-      ctx.fillStyle = 'rgba(58,31,82,.2)'
-      ctx.beginPath()
-      ctx.roundRect(x - 5, y - 7, 102, h, 19)
-      ctx.rect(x + 110, y - 10, -130, 90)
-      ctx.fill('evenodd')
-      ctx.restore()
-      ctx.strokeStyle = INK
-      ctx.lineWidth = 5
-      ctx.beginPath()
-      ctx.roundRect(x, y, 102, h, 19)
-      ctx.stroke()
-      ctx.strokeStyle = 'rgba(58,31,82,.38)'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.moveTo(x + 14, y + 11)
-      ctx.lineTo(x + 22, y + 16)
-      ctx.moveTo(x + 88, y + 11)
-      ctx.lineTo(x + 80, y + 16)
-      ctx.stroke()
+    // 고른 쿠션은 8만큼 올라오고 테두리가 더 있다
+    const lift = 12
+    this.stamp(ctx, `cushions-${menu}`, shake, this.at.cushionTop - lift, VIEW.width, lift + 58, scale, (c) => {
+      CUSHIONS.forEach(([bright, plain], i) => {
+        const on = menu === i
+        paintCushion(c, 3 + i * 104, on ? lift - 8 : lift, on ? 62 : 54, on || menu === null ? bright : plain)
+      })
     })
   }
 
@@ -521,6 +545,34 @@ export class BattleView {
   }
 }
 
+function paintCushion(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, color: string): void {
+  ctx.beginPath()
+  ctx.roundRect(x, y, 102, h, 19)
+  ctx.fillStyle = color
+  ctx.fill()
+  ctx.save()
+  ctx.clip()
+  ctx.fillStyle = 'rgba(58,31,82,.2)'
+  ctx.beginPath()
+  ctx.roundRect(x - 5, y - 7, 102, h, 19)
+  ctx.rect(x + 110, y - 10, -130, 90)
+  ctx.fill('evenodd')
+  ctx.restore()
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.roundRect(x, y, 102, h, 19)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(58,31,82,.38)'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.moveTo(x + 14, y + 11)
+  ctx.lineTo(x + 22, y + 16)
+  ctx.moveTo(x + 88, y + 11)
+  ctx.lineTo(x + 80, y + 16)
+  ctx.stroke()
+}
+
 function drawShot(ctx: CanvasRenderingContext2D, s: Shot, lead: number, at: Layout): void {
   const y = s.y + s.vy * lead
   // 총구에서 나와 제 길로 합쳐지는 것처럼 보이게, 막 쏜 총알은 총 쪽으로 옮겨 그린다
@@ -586,19 +638,6 @@ function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.lineWidth = Math.max(1.5, r * 0.28)
   ctx.stroke()
   ctx.fillStyle = color
-  ctx.fill()
-}
-
-function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ratio: number, color: string): void {
-  ctx.fillStyle = INK
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, h / 2)
-  ctx.fill()
-  const inner = Math.max(0, Math.min(1, ratio)) * (w - 3)
-  if (inner <= 0) return
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.roundRect(x + 1.5, y + 1.5, inner, h - 3, (h - 3) / 2)
   ctx.fill()
 }
 

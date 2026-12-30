@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useReducer, useRef } from 'preact/hooks'
+import { battleSound } from '../app/battleSounds'
 import { startLoop } from '../app/loop'
 import { FAST } from '../app/params'
 import { xpNeeded } from '../core/battle/cards'
@@ -30,6 +31,9 @@ interface Props {
   children: ComponentChildren
 }
 
+/** 화면 1칸에 그리는 점의 최대 수. 더 촘촘한 폰에서도 눈에 띄는 차이가 없고, 오래 켜 두는 게임이라 배터리를 아낀다 */
+const MAX_DENSITY = 2
+
 export function BattleArea({ bank, wide, menu, paused, onToggle, onMenu, children }: Props) {
   const game = useGame()
   const { session, state, look } = game
@@ -41,10 +45,16 @@ export function BattleArea({ bank, wide, menu, paused, onToggle, onMenu, childre
 
   useEffect(() => {
     const el = canvas.current!
-    const ctx = el.getContext('2d')!
+    const ctx = el.getContext('2d', { alpha: false })!
     const view = new BattleView(bank)
     let seconds = 0
-    session.onEvents = (b, events) => view.handle(b, events, seconds)
+    session.onEvents = (b, events) => {
+      view.handle(b, events, seconds)
+      for (const e of events) {
+        const sound = battleSound(e)
+        if (sound) live.current.game.play(sound)
+      }
+    }
     let drawnAt = 0
     let [battle, offers, phase, status] = [session.battle, session.battle.offers, session.phase, session.battle.status]
     return startLoop((delta, now) => {
@@ -53,15 +63,19 @@ export function BattleArea({ bank, wide, menu, paused, onToggle, onMenu, childre
       if (!paused) session.advance(delta, FAST)
       if (battle !== session.battle) view.reset()
 
-      const width = Math.round(el.clientWidth * devicePixelRatio)
-      const height = Math.round(el.clientHeight * devicePixelRatio)
+      const density = Math.min(MAX_DENSITY, devicePixelRatio)
+      const width = Math.round(el.clientWidth * density)
+      const height = Math.round(el.clientHeight * density)
       if (el.width !== width || el.height !== height) Object.assign(el, { width, height })
-      const scale = width / VIEW.width
-      view.draw(ctx, session.battle, {
-        scale, now: seconds, lead: paused ? 0 : session.lead, look: game.look,
-        height: wide ? height / scale : VIEW.height,
-        menu: wide ? null : MENUS.findIndex(([id]) => id === menu),
-      })
+      // 창이 막 열릴 때나 뒤에 숨어 있을 때는 크기가 0일 수 있다. 그때는 그리지 않는다
+      if (width > 0 && height > 0) {
+        const scale = width / VIEW.width
+        view.draw(ctx, session.battle, {
+          scale, now: seconds, lead: paused ? 0 : session.lead, look: game.look,
+          height: wide ? height / scale : VIEW.height,
+          menu: wide ? null : MENUS.findIndex(([id]) => id === menu),
+        })
+      }
 
       const b = session.battle
       const changed = battle !== b || offers !== b.offers || phase !== session.phase || status !== b.status

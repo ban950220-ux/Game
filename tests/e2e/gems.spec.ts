@@ -88,6 +88,17 @@ test('10번 뜯으면 결과 10개가 보이고 확정까지 남은 횟수가 �
   expect((await readSave(page)).gems).toBe(20)
 })
 
+test('뜯은 자리에서 이어서 더 뜯으면 새 결과가 보인다', async ({ page }) => {
+  await open(page, { gems: 1000 })
+  await menu(page, '뽑기')
+  await page.getByRole('button', { name: /10번 뜯기/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /10번 더 뜯기/ }).click()
+  await expect(page.getByTestId('gems')).toHaveText('0')
+  // 앞 창이 닫히며 늦게 보낸 신호가 새 창까지 닫지 않는지 잠깐 지켜본다
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId('pull')).toHaveCount(10)
+})
+
 test('확률 보기에 네 가지 확률과 아이템 등급 확률이 보인다', async ({ page }) => {
   await open(page)
   await menu(page, '뽑기')

@@ -14,7 +14,7 @@ const TAGS = { new: '새 능력', upgrade: '강화', link: '링크', filler: '�
 const IGNORE_MS = 350
 
 export function CardPicker() {
-  const { session, state, refresh, dispatch } = useGame()
+  const { session, state, refresh, dispatch, play } = useGame()
   const { battle, autoIndex } = session
   const { autoCard, cardStyle } = state.settings
   const [ready, setReady] = useState(false)
@@ -24,6 +24,7 @@ export function CardPicker() {
   }, [])
   const pick = (index: number) => {
     if (!ready) return
+    play('tap')
     session.pick(index)
     refresh()
   }

@@ -3,6 +3,8 @@ import { parseSave, serialize } from '../core/save'
 import { newGame, type GameState } from '../core/state'
 
 export const SAVE_KEY = 'guard-dog'
+/** 백업을 불러오기 전의 기록. 잘못 불러왔을 때를 위해 하나만 남긴다 */
+export const BEFORE_IMPORT_KEY = 'guard-dog-before-import'
 /** 마지막에 연 창의 번호. 두 창이 서로의 기록을 덮어쓰지 않게 한다. */
 export const OWNER_KEY = 'guard-dog-owner'
 
@@ -46,6 +48,18 @@ export class Store {
     } catch {
       this.saveFailed = true
     }
+  }
+
+  /** 백업으로 바꾼다. 지금 기록을 따로 남기지 못하면 바꾸지 않고 false를 돌려준다. */
+  restore(backup: GameState): boolean {
+    if (this.checkOwner()) return false
+    try {
+      this.slot?.setItem(BEFORE_IMPORT_KEY, serialize(this.state))
+    } catch {
+      return false
+    }
+    this.update(() => backup)
+    return !this.saveFailed
   }
 
   /** 다른 창이 게임을 가져갔으면 true */

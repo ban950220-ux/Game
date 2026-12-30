@@ -27,32 +27,137 @@ export function dogSprite(mood: 'idle' | 'worry' | 'win' | 'nap', { gun, scarf }
   return FILES[`../assets/sprites/${name}.svg`] ? name : `dog-${mood}`
 }
 
+/** 그림에서 보이는 부분. 원래 폭과 높이를 각각 1로 본 비율이다 */
+interface Box {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** 그려 두는 그림의 수. 넘으면 가장 오래 쓰지 않은 것부터 버린다 */
+const MAX_STAMPS = 240
+/** 보이는 부분을 찾을 때 쓰는 그림 폭 */
+const SCAN = 128
+
+/** SVG는 매번 그리면 느리므로, 쓸 크기로 한 번 그려 두고 다시 쓴다. 투명한 가장자리는 잘라 둔다. */
 export class SpriteBank {
+  private readonly boxes = new Map<string, Box>()
   private readonly cache = new Map<string, HTMLCanvasElement>()
 
   constructor(private readonly images: Map<string, HTMLImageElement>) {}
 
-  /** SVG는 매번 그리면 느리므로 쓸 크기로 한 번 그려 두고 다시 쓴다. white는 맞았을 때 번쩍이는 그림. */
-  get(name: string, width: number, white = false): HTMLCanvasElement {
-    const px = Math.max(8, Math.ceil(width / 8) * 8)
-    const key = `${name}|${px}|${white}`
-    const cached = this.cache.get(key)
-    if (cached) return cached
+  /** 왼쪽 위가 (x, y), 폭이 width가 되게 그린다. scale은 기준 크기 1이 화면 몇 점인지, white는 맞았을 때 번쩍이는 그림. */
+  draw(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, width: number, scale: number, white = false): void {
+    const px = Math.max(1, Math.round(width * scale))
+    const height = width * this.ratio(name)
+    const box = this.box(name)
+    const stamp = this.stamp(name, px, px * this.ratio(name), white)
+    ctx.drawImage(stamp, x + box.left * width, y + box.top * height, box.width * width, box.height * height)
+  }
+
+  /**
+   * 발끝을 (x, foot)에 두고 그린다. 늘어난 모습(squash)까지 미리 그려 두고 화면 점에 딱 맞게 붙여서, 적이 많아도 빠르다.
+   * ctx에는 scale만 걸려 있어야 한다.
+   */
+  drawMany(ctx: CanvasRenderingContext2D, name: string, x: number, foot: number, width: number, scale: number, squash: number, white: boolean) {
+    // 2%씩 늘어난다. 번쩍이는 순간은 짧아서 늘이지 않는다
+    const stretch = white ? 1 : Math.round(squash * 50) / 50
+    const w = Math.round((width * scale) / stretch)
+    const h = Math.round(width * scale * stretch * this.ratio(name))
+    const box = this.box(name)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.drawImage(
+      this.shrunk(name, w, h, white),
+      Math.round(x * scale + (box.left - 0.5) * w), Math.round(foot * scale + (box.top - SPRITE_FOOT) * h),
+    )
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  }
+
+  private image(name: string): HTMLImageElement {
     const image = this.images.get(name)
     if (!image) throw new Error(`없는 그림: ${name}`)
-    const canvas = document.createElement('canvas')
-    canvas.width = px
-    canvas.height = Math.round((px * image.naturalHeight) / image.naturalWidth)
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-    if (white) {
-      ctx.globalCompositeOperation = 'source-atop'
-      ctx.fillStyle = 'rgba(255,255,255,.55)'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    return image
+  }
+
+  private ratio(name: string): number {
+    const { naturalWidth, naturalHeight } = this.image(name)
+    return naturalHeight / naturalWidth
+  }
+
+  private box(name: string): Box {
+    let box = this.boxes.get(name)
+    if (!box) {
+      box = findBox(this.image(name), Math.round(SCAN * this.ratio(name)))
+      this.boxes.set(name, box)
     }
+    return box
+  }
+
+  /** 전체 크기가 width x height일 때의 보이는 부분. SVG를 바로 그린다 */
+  private stamp(name: string, width: number, height: number, white: boolean): HTMLCanvasElement {
+    return this.keep(`${name}|${width}|${height}|${white}`, () => {
+      const box = this.box(name)
+      const { canvas, ctx } = blank(box.width * width, box.height * height)
+      ctx.drawImage(this.image(name), -box.left * width, -box.top * height, width, height)
+      if (white) {
+        ctx.globalCompositeOperation = 'source-atop'
+        ctx.fillStyle = 'rgba(255,255,255,.55)'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+      }
+      return canvas
+    })
+  }
+
+  /** stamp와 같지만, 두 배까지 큰 그림에서 줄여 만든다. 크기가 조금씩 다른 그림이 많이 필요할 때 SVG보다 훨씬 빠르다 */
+  private shrunk(name: string, width: number, height: number, white: boolean): HTMLCanvasElement {
+    return this.keep(`${name}|${width}|${height}|${white}|shrunk`, () => {
+      const box = this.box(name)
+      const big = 2 ** Math.ceil(Math.log2(width))
+      const from = this.stamp(name, big, big * this.ratio(name), white)
+      const { canvas, ctx } = blank(box.width * width, box.height * height)
+      ctx.imageSmoothingQuality = 'medium'
+      ctx.drawImage(from, 0, 0, box.width * width, box.height * height)
+      return canvas
+    })
+  }
+
+  private keep(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {
+    const cached = this.cache.get(key)
+    // 다시 넣어 가장 최근에 쓴 것으로 만든다
+    if (cached) this.cache.delete(key)
+    const canvas = cached ?? make()
     this.cache.set(key, canvas)
+    if (this.cache.size > MAX_STAMPS) this.cache.delete(this.cache.keys().next().value!)
     return canvas
   }
+}
+
+function blank(width: number, height: number) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(width), height: Math.ceil(height) })
+  return { canvas, ctx: canvas.getContext('2d')! }
+}
+
+/** 투명하지 않은 부분을 감싸는 네모를 찾는다. 가장자리가 깎이지 않게 한 점씩 남긴다. */
+function findBox(image: HTMLImageElement, height: number): Box {
+  const { ctx } = blank(SCAN, height)
+  ctx.drawImage(image, 0, 0, SCAN, height)
+  const { data } = ctx.getImageData(0, 0, SCAN, height)
+  let left = SCAN, right = -1, top = height, bottom = -1
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] === 0) continue
+    const x = ((i - 3) / 4) % SCAN
+    const y = Math.floor((i - 3) / 4 / SCAN)
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, y)
+    bottom = y
+  }
+  left = Math.max(0, left - 1)
+  top = Math.max(0, top - 1)
+  right = Math.min(SCAN, right + 2)
+  bottom = Math.min(height, bottom + 2)
+  return { left: left / SCAN, top: top / height, width: (right - left) / SCAN, height: (bottom - top) / height }
 }
 
 export async function loadSprites(): Promise<SpriteBank> {
