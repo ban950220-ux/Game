@@ -35,7 +35,7 @@ export function applyStatus(
   const control = e.role === 'normal' ? 1 : BOSS_CONTROL
   const { kind, value = 0 } = status
   if (kind === 'push') {
-    e.y = Math.max(0, e.y - value * control)
+    e.y = Math.max(FIELD.sightY, e.y - value * control)
     return
   }
   const burn = kind === 'burn'
@@ -75,7 +75,7 @@ export function speedFactor(e: Enemy): number {
   return factor
 }
 
-export const onScreen = (e: Enemy) => e.hp > 0 && e.y >= 0
+export const onScreen = (e: Enemy) => e.hp > 0 && e.y >= FIELD.sightY
 
 /** 화면에 들어온 적을 방어선에 가까운 순서로 준다. */
 export function targetsByWall(b: Battle): Enemy[] {

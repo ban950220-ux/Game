@@ -1,0 +1,231 @@
+"""게임에 나오는 캐릭터와 배경. (0, 0)이 몸통 가운데다."""
+import math
+
+from draw import INK, Vec, dark, ell, mix, rr
+
+F,LT,TIP,W='#ecb871','#f5d5a2','#bd7d45','#fffaf2'
+PINK='#f58a94'
+
+def ears(r):
+    for f in(1,-1):
+        r.push(fx=f)
+        r.shape("M-40,-42 C-66,-48 -90,-24 -90,4 L-101,26 L-88,24 L-94,48 L-79,40 L-78,62 L-65,48 L-55,58 C-44,34 -38,2 -36,-20 Z",LT)
+        r.line("M-78,-4 C-80,10 -80,20 -83,30 M-64,2 C-64,18 -65,28 -68,38",'#d9a860',3)
+        r.pop()
+
+def eartops(r):
+    for f in(1,-1):
+        r.push(fx=f); r.push(-38,-34,1.0,-13); r.push(38,34)
+        r.shape("M-28,-50 L-37,-70 L-44,-62 L-52,-84 L-60,-74 L-73,-90 C-98,-88 -114,-66 -107,-44 C-98,-37 -90,-42 -82,-34 C-72,-25 -58,-22 -46,-22 Z",F)
+        r.shape("M-73,-90 C-98,-88 -114,-66 -107,-44 C-100,-38 -93,-41 -86,-37 C-92,-56 -86,-76 -73,-90 Z",TIP,flat=True)
+        r.line("M-73,-88 C-86,-76 -92,-56 -86,-38",INK,3.4); r.line("M-46,-56 C-52,-48 -58,-42 -64,-34",'#c98f4e',3)
+        r.pop(); r.pop(); r.pop()
+
+def face(r,mood='grin'):
+    if mood in('grin','joy'): r.shape("M-31,20 C-34,52 -18,76 0,76 C18,76 34,52 31,20 Z",W)
+    r.shape("M-60,-10 C-62,-46 -36,-61 0,-61 C36,-61 62,-46 60,-10 C58,16 44,30 30,40 C18,48 -18,48 -30,40 C-44,30 -58,16 -60,-10 Z",F)
+    for f in(1,-1): r.push(fx=f); r.shape("M-54,8 C-50,24 -40,32 -31,37 C-30,26 -32,18 -36,12 C-42,14 -50,12 -54,8 Z",LT,flat=True); r.shape(ell(-27,-24,9,5),LT,flat=True); r.pop()
+    r.shape("M-5.5,-59 C-6,-46 -2,-38 -2,-26 C-2.5,-14 -6,-6 -13,0 C-25,8 -33,18 -31,30 C-28,42 -14,46 0,46 C14,46 28,42 31,30 C33,18 25,8 13,0 C6,-6 2,-14 2,-26 C2,-38 6,-46 5.5,-59 Z",W,flat=True)
+    if mood in('grin','joy'):
+        r.shape("M-26,24 C-16,31 -6,31 0,27 C6,31 16,31 26,24 C29,46 16,68 0,68 C-16,68 -29,46 -26,24 Z",'#5b2140',flat=True)
+        d=13 if mood=='joy' else 0
+        r.shape(f"M-13,46 C-10,38 10,38 13,46 C15,54 14,{60+d} 11,{66+d} C7,{73+d} -7,{73+d} -11,{66+d} C-14,{60+d} -15,54 -13,46 Z",PINK,sw=3.4); r.line(f"M0,48 L0,{60+d}",'#d4606e',3)
+        r.line("M-30,20 C-21,32 -6,33 0,24 C6,33 21,32 30,20",INK,4.2)
+    elif mood=='sly': r.line("M-13,33 C-5,27 6,27 14,34",INK,4)
+    for f in(1,-1):
+        x=-28*f
+        if mood=='nap': r.line(f"M{x-11},-1 C{x-6},7 {x+6},7 {x+11},-1",INK,5); continue
+        if mood=='sly':
+            r.shape(ell(x,-1,13,13.5),INK,flat=True); r.shape(ell(x-1.5,-1,10,10.5),'#ffffff',flat=True); r.shape(ell(x+4,-1,7.5,9.5),'#5e3a22',flat=True); r.shape(ell(x+4.5,-1,4.6,6.6),INK,flat=True); r.shape(ell(x+6.5,-5,2.6,2.9),'#ffffff',flat=True); r.line(f"M{x-12},{-16-3*f} L{x+12},{-16+3*f}",TIP,4.5)
+            continue
+        r.shape(ell(x,-1,13,14),INK,flat=True); r.shape(ell(x,1,9.5,10.5),'#6e4528',flat=True); r.shape(ell(x,0,7,8.5),INK,flat=True)
+        r.shape(ell(x+4,-6,4.2,4.8),'#ffffff',flat=True); r.shape(ell(x-4,5,2,2.2),'#ffffff',flat=True)
+    r.shape("M-12,13 C-12,6 12,6 12,13 C12,20 5,25 0,25 C-5,25 -12,20 -12,13 Z",INK,flat=True); r.shape(ell(-3.5,11,4,2.1),'#ffffff',flat=True,op=.75)
+
+def head(r,mood='grin'): ears(r); eartops(r); face(r,mood)
+
+def tail(r):
+    r.shape("M-20,108 C-58,122 -98,112 -110,88 L-124,86 L-116,74 L-130,62 L-114,56 L-118,40 L-103,44 C-90,46 -92,66 -80,78 C-66,90 -44,86 -24,80 Z",W)
+    r.shape("M-22,107 C-34,111 -46,113 -57,112 C-60,102 -58,92 -52,86 C-42,86 -32,83 -24,80 Z",F,flat=True)
+
+def toes(r,x,y): r.line(f"M{x-5},{y+1} L{x-5},{y+7} M{x+5},{y+1} L{x+5},{y+7}",'#b9a4b4',2.8)
+
+def scarf(r):
+    r.shape("M-39,62 C-22,86 22,86 39,62 L38,78 C18,98 -18,98 -38,78 Z",'#e5484d'); r.shape("M-14,86 L-30,112 L5,107 Z",'#e5484d')
+
+def torso(r):
+    r.shape("M-36,64 C-46,96 -42,120 -20,122 L22,122 C44,120 48,96 36,64 Z",W)
+    r.shape("M36,66 C47,92 46,116 26,121 C14,108 20,82 36,66 Z",F,flat=True)
+    r.line("M-10,104 L-6,110 L0,104 L6,110 L10,104",'#d8c6cf',3)
+    for x in(-19,19): r.shape(ell(x,121,17,11),W); toes(r,x,121)
+
+def dog(r,flash=True,mood='grin',gun=True):
+    r.push(0,-6,.92)
+    r.shadow(0,128,62,13); tail(r); torso(r)
+    if gun: r.shape("M26,80 C42,74 62,78 82,86 C92,92 86,108 74,106 C56,104 40,104 28,102 Z",W)
+    r.push(0,11 if mood=='sly' else 0); head(r,mood); r.pop(); scarf(r)
+    r.push(-37,92,1,14); r.shape(ell(0,0,12,17),W); r.pop()
+    if gun:
+        r.push(70,74,1.24,-50); r.shape(rr(-12,4,15,26,5),'#3b7dd8'); r.shape(rr(24,-9,36,17,5),'#ffd34d'); r.shape(rr(-20,-13,48,25,8),'#ff7a3d'); r.shape(rr(56,-13,11,25,4),'#ff7a3d')
+        for p in((-8,-4),(-8,3),(14,-4),(14,3)): r.shape(ell(*p,4.4,4.2),'#ffffff',flat=True)
+        r.shape(rr(-8,-3.4,22,6.4,2),'#ffffff',flat=True)
+        if flash: r.push(84,0,.9,50); r.shape("M0,-20 L5,-6 L20,-4 L8,5 L12,20 L0,11 L-12,20 L-8,5 L-20,-4 L-5,-6 Z",'#ffe45c',sw=4); r.pop()
+        r.pop(); r.shape(ell(84,93,13,12),W); r.line("M80,97 L81,103 M88,96 L90,102",'#b9a4b4',2.8)
+    r.pop()
+
+def dog_joy(r):
+    r.shadow(0,128,62,13)
+    for d in("M-134,96 C-142,82 -144,66 -138,50","M-148,88 C-154,76 -155,66 -152,56"): r.line(d,'#ffd34d',5)
+    tail(r); torso(r); head(r,'joy'); scarf(r)
+    r.push(-37,92,1,14); r.shape(ell(0,0,12,17),W); r.pop()
+    r.push(60,84,1,44); r.shape(rr(-12,-34,24,56,12),W); r.pop(); r.shape(ell(83,60,16,15),W); r.line("M80,50 L83,56 M90,53 L90,60",'#b9a4b4',2.8)
+
+def dog_nap(r):
+    r.shadow(0,74,120,14)
+    r.shape("M52,-20 C70,-60 60,-86 78,-104 L82,-92 L96,-104 L98,-88 L114,-90 L108,-74 L120,-64 L106,-56 C104,-34 96,-14 84,-2 Z",W)
+    r.shape("M-92,62 C-108,10 -60,-46 0,-46 C60,-46 108,10 92,62 Z",W); r.shape("M20,-44 C62,-38 96,2 95,44 C70,40 34,2 20,-44 Z",F,flat=True)
+    r.push(0,22,1.0); head(r,'nap'); r.pop()
+    for x in(-44,44): r.shape(rr(x-25,50,50,28,14),W); r.line(f"M{x-8},64 L{x-8},74 M{x+8},64 L{x+8},74",'#b9a4b4',3)
+
+def cat(r):
+    G='#8e97ad'; r.shadow(0,70,38,9)
+    r.shape("M22,56 C52,56 60,30 50,8 C40,10 44,34 20,40 Z",G); r.shape(ell(0,46,28,26),G); r.shape(ell(-13,68,11,7),'#fffaf0'); r.shape(ell(13,68,11,7),'#fffaf0')
+    for f in(1,-1): r.push(fx=f); r.shape("M-44,-8 L-42,-54 L-10,-36 Z",G); r.shape("M-37,-18 L-36,-42 L-19,-31 Z",'#f6a5ab',flat=True); r.pop()
+    r.shape(ell(0,0,48,40),G)
+    for x in(-10,0,10): r.line(f"M{x},-37 L{x*.8},-24",'#5f6883',5)
+    r.shape(ell(0,16,20,13),'#fffaf0',flat=True)
+    for f in(1,-1):
+        r.push(fx=f); r.shape(ell(-20,-2,9,11),'#ffe27a',flat=True); r.shape(ell(-19,-1,4.5,9),INK,flat=True); r.line("M-30,-16 L-12,-11",INK,4.5); r.line("M-32,12 L-54,8 M-32,18 L-54,20",INK,2.4); r.pop()
+    r.shape("M-6,8 L6,8 L0,15 Z",'#f0728f',flat=True); r.line("M-9,21 C-5,25 -1,23 0,17 C1,23 5,25 9,21",INK,3)
+
+def owl(r):
+    B='#6f6bd6'; r.shadow(0,72,44,11)
+    r.shape(ell(-15,70,11,7),'#ffb03b'); r.shape(ell(15,70,11,7),'#ffb03b')
+    r.shape(ell(0,18,46,52),B); r.shape(ell(0,34,29,33),'#e4e0ff',flat=True)
+    for f in(1,-1):
+        r.push(fx=f); r.shape("M-40,4 C-62,18 -58,50 -40,58 C-34,40 -32,20 -40,4 Z",dark(B,.12)); r.shape(ell(-18,0,18,18),'#fffaf0',flat=not isinstance(r,Vec)); r.shape(ell(-15,1,9,10.5),INK,flat=True); r.pop()
+        r.shape(ell(-16*f+3,-3,3.4,3.8),'#ffffff',flat=True)
+    r.shape("M-8,10 L8,10 L0,24 Z",'#ffb03b')
+    r.shape("M-24,-24 L24,-24 L22,-42 L-22,-42 Z",'#33305c'); r.shape("M0,-64 L48,-46 L0,-28 L-48,-46 Z",'#433f78')
+    r.line("M0,-46 L36,-40 L36,-20",'#ffd34d',4); r.shape(ell(36,-17,5,7),'#ffd34d',flat=True)
+    r.shape("M-30,36 L0,42 L30,36 L30,60 L0,67 L-30,60 Z",'#38b6c9'); r.shape("M-25,33 C-14,31 -4,34 0,39 C4,34 14,31 25,33 L25,54 C14,52 4,55 0,60 C-4,55 -14,52 -25,54 Z",'#fffaf0',flat=True); r.line("M0,40 L0,59",'#b9a98e',2.4)
+
+def chick(r):
+    Y='#ffd34d'; r.shadow(0,60,38,9)
+    for x in(-14,14): r.line(f"M{x},46 L{x},60 M{x-8},62 L{x},58 L{x+8},62",'#e8792f',5)
+    r.shape("M0,-88 C10,-70 30,-66 24,-34 L-24,-34 C-32,-58 -12,-60 0,-88 Z",'#f0603a'); r.shape("M0,-66 C6,-56 14,-52 12,-36 L-12,-36 C-16,-50 -4,-52 0,-66 Z",'#ffc23d',flat=True)
+    r.shape(ell(0,4,48,46),Y)
+    for f in(1,-1):
+        r.push(fx=f); r.shape("M-44,0 C-66,0 -68,24 -44,30 C-38,20 -38,8 -44,0 Z",dark(Y,.1)); r.shape(ell(-18,-6,8,10),INK,flat=True); r.line("M-31,-24 L-10,-17",INK,6); r.shape(ell(-32,10,8,5.5),'#ff8f86',flat=True); r.pop()
+        r.shape(ell(-18*f+2.5,-10,3.2,3.6),'#ffffff',flat=True)
+    r.shape("M-12,4 L12,4 L0,19 Z",'#f28a2e')
+
+def mole(r):
+    B='#8a624a'; r.shadow(0,76,46,9)
+    r.shape(ell(0,2,40,46),B); r.shape("M-3,-44 C-4,-54 -2,-60 0,-64 L5,-62 C3,-56 3,-50 4,-44 Z",'#5db55c',sw=4)
+    r.shape("M2,-62 C-8,-84 -32,-80 -34,-66 C-22,-54 -8,-54 2,-62 Z",'#7cc96a',sw=4); r.shape("M2,-62 C10,-82 32,-78 34,-64 C24,-54 10,-54 2,-62 Z",'#7cc96a',sw=4)
+    r.shape(ell(0,2,24,17),'#e8c4a8',flat=True); r.shape(ell(0,-6,13,10),'#ff8fa0'); 
+    for f in(1,-1): r.shape(ell(-20*f,-16,5,6.5),INK,flat=True); r.shape(ell(-20*f+1.5,-18,2,2.3),'#ffffff',flat=True)
+    r.shape("M-7,10 L7,10 L6,19 L-6,19 Z",'#ffffff',sw=3)
+    r.shape("M-42,34 L42,34 L33,78 L-33,78 Z",'#d9693f'); r.shape(rr(-49,24,98,17,6),'#ec8355')
+    for f in(1,-1):
+        r.shape(ell(30*f,24,13,10),'#e8c4a8')
+
+def bird(r):
+    B='#a9714a'
+    r.shape("M22,8 L52,0 L46,18 Z",dark(B,.2)); r.shape(ell(0,0,32,29),B); r.shape(ell(-3,11,21,17),'#fff4e2',flat=True)
+    r.shape("M4,-2 C24,-8 32,8 14,18 C4,16 2,8 4,-2 Z",dark(B,.2),sw=4); r.shape("M-29,-13 C-20,-34 18,-34 27,-12 C10,-20 -14,-20 -29,-13 Z",dark(B,.28),flat=True)
+    for x in(-17,3): r.shape(ell(x,-4,4.6,6),INK,flat=True)
+    r.shape("M-14,0 L-2,0 L-9,10 Z",'#ffb03b',sw=3.5)
+
+def sparrow(r):
+    r.shadow(0,62,46,9)
+    for x,y,k in((24,-28,.86),(-26,-6,.95),(18,34,1.0)): r.push(x,y,k); bird(r); r.pop()
+    r.shape("M-52,-2 C-72,-12 -78,4 -70,14 C-58,14 -52,8 -52,-2 Z",'#7cc96a',sw=4)
+
+def worm(r):
+    L='#8fd16f'; r.shadow(0,72,58,9)
+    for x,y,a in((36,34,17),(24,12,20)): r.shape(ell(x,y,a,a),L)
+    r.shape(ell(0,-18,36,34),L)
+    for f in(1,-1): r.line(f"M{-14*f},-48 L{-22*f},-66",INK,5); r.shape(ell(-23*f,-69,6,6),'#f6c52f',sw=4)
+    for f in(1,-1): r.shape(ell(-15*f,-18,14,14),'#ffffff',sw=4.5); r.shape(ell(-13*f,-17,5.5,7),INK,flat=True); r.shape(ell(-13*f+2,-20,2,2.3),'#ffffff',flat=True)
+    r.line("M-2,-19 L2,-19",INK,4); r.line("M-8,4 C-3,9 3,9 8,4",INK,3)
+    r.shape("M-62,28 L0,42 L62,28 L62,60 L0,76 L-62,60 Z",'#5db55c'); r.shape("M-56,24 C-34,20 -12,26 0,36 C12,26 34,20 56,24 L56,54 C34,50 12,56 0,66 C-12,56 -34,50 -56,54 Z",'#fffaf0'); r.line("M0,38 L0,64 M-44,34 L-14,40 M-44,44 L-14,50 M44,34 L14,40 M44,44 L14,50",'#c9b99b',3)
+
+
+# 적은 속성마다 색이 다르다: (몸, 밝은 무늬, 강조)
+PALETTE = {
+    'water': ('#7fc0f7', '#e4f5ff', '#2f7fd0'),
+    'fire': ('#f58a5c', '#ffe27a', '#c93a2b'),
+    'earth': ('#c9a27a', '#f1dfc6', '#8a5f3c'),
+    'wood': ('#8bd07f', '#e9f8c9', '#3f8f4a'),
+    'electric': ('#fbdc6a', '#ffffff', '#e0982a'),
+}
+
+def blanket(r,B,P,C):
+    r.shadow(0,66,54,11)
+    r.shape("M-60,50 C-66,-10 -52,-68 0,-68 C52,-68 66,-10 60,50 C52,40 44,62 31,52 C19,42 11,64 -2,54 C-14,44 -24,64 -35,52 C-45,42 -52,60 -60,50 Z",B)
+    for x,y in((-38,22),(40,14),(-30,-40),(6,38),(36,-30)): r.shape(f"M{x},{y-9} L{x+7},{y} L{x},{y+9} L{x-7},{y} Z",P,flat=True)
+    r.shape("M-44,-44 C-20,-74 22,-74 46,-42 C62,-60 76,-46 74,-26 C66,-34 58,-30 48,-32 C20,-50 -18,-50 -44,-34 Z",C); r.shape(ell(74,-22,10,10),'#fffaf0')
+    for x in(-20,20): r.shape(ell(x,-8,13,13),'#fffaf0'); r.shape(ell(x,-3,6,7),INK,flat=True); r.shape(f"M{x-14},-9 C{x-13},-27 {x+13},-27 {x+14},-9 Z",dark(B,.2))
+    r.shape(ell(0,20,10,12),'#5b2b55'); r.shape("M10,24 C16,34 14,42 9,42 C4,42 3,34 10,24 Z",'#e8fbff',flat=True)
+
+def dust(r,B,P,C):
+    P=mix(B,'#8d7f9f',.35); r.shadow(0,34,28,7); n=11; q=[]
+    for i in range(n*2):
+        a=math.pi*i/n; R=37 if i%2==0 else 26; q.append((R*math.sin(a),-R*math.cos(a)))
+    d=''
+    for i in range(0,n*2,2):
+        a,b,c=q[i],q[i+1],q[(i+2)%(n*2)]
+        d+=(f"M{a[0]:.2f},{a[1]:.2f} " if i==0 else '')+f"C{a[0]*.85+b[0]*.15:.2f},{a[1]*.85+b[1]*.15:.2f} {b[0]*.9:.2f},{b[1]*.9:.2f} {b[0]:.2f},{b[1]:.2f} C{b[0]*.95:.2f},{b[1]*.95:.2f} {c[0]*.8:.2f},{c[1]*.8:.2f} {c[0]:.2f},{c[1]:.2f} "
+    r.shape(d+'Z',P)
+    for f in(1,-1): r.shape(ell(-10*f,0,8,9),'#fffaf0',flat=True); r.shape(ell(-8*f,2,4,5),INK,flat=True); r.line(f"M{-19*f},-13 L{-4*f},-6",INK,4)
+    r.line("M-7,16 L-3,13 L0,16 L3,13 L7,16",INK,3)
+
+def ramen(r,B,P,C):
+    r.shadow(0,60,40,10)
+    r.line("M12,-40 L40,-84 M22,-38 L54,-78",'#b5763c',6)
+    for x,y,a in((-24,-36,17),(0,-42,19),(24,-36,17)): r.shape(ell(x,y,a,14),'#ffd86b')
+    r.line("M-34,-34 C-28,-46 -18,-46 -14,-34 M-10,-40 C-4,-52 8,-52 12,-40",'#d99a2b',3)
+    r.shape("M-44,-26 L44,-26 L33,58 L-33,58 Z",C); r.shape("M-41,-6 L41,-6 L36,32 L-36,32 Z",'#fff4e2',flat=True); r.shape(rr(-49,-34,98,15,7),'#fffaf0')
+    for f in(1,-1): r.shape(ell(-16*f,4,7,8),INK,flat=True); r.shape(ell(-16*f+2,1,2.4,2.8),'#ffffff',flat=True); r.line(f"M{-28*f},-9 L{-8*f},-2",INK,5)
+    r.shape("M-19,16 C-14,30 14,30 19,16 Z",'#5b1f38',flat=True); r.shape("M-13,16 L-7,23 L-1,16 Z",'#ffffff',flat=True); r.shape("M1,16 L7,23 L13,16 Z",'#ffffff',flat=True)
+
+def bug(r,B,P,C):
+    r.shadow(0,56,30,7)
+    for f in(1,-1): r.push(fx=f); r.push(-34,-8,1,24); r.shape(ell(-16,0,24,13),'#eef6ff'); r.pop(); r.line("M-9,-36 C-12,-50 -20,-54 -26,-54",INK,4); r.shape(ell(-28,-54,4.5,4.5),C,sw=3.5); r.pop()
+    r.shape(ell(0,38,10,9),C)
+    r.shape("M-31,24 C-30,-8 -26,-40 0,-40 C26,-40 30,-8 31,24 L40,36 L-40,36 Z",B)
+    r.line("M-29,24 L29,24",dark(B,.3),3.4)
+    for f in(1,-1): r.shape(ell(-12*f,-6,8,9),'#fffaf0',flat=True); r.shape(ell(-10*f,-4,4.4,5.4),INK,flat=True); r.line(f"M{-23*f},-20 L{-5*f},-13",INK,4.4)
+    r.line("M-9,13 C-5,8 5,8 9,13",INK,3.4)
+    r.shape(ell(27,-33,14,14),'#e5484d',sw=4); r.line("M27,-40 L27,-33",'#ffffff',4.4); r.line("M27,-26.500 L27,-26",'#ffffff',4.4)
+
+def alarm(r,B,P,C):
+    r.shadow(0,82,62,12)
+    for f in(1,-1):
+        r.push(fx=f); r.line("M-34,54 L-46,76",INK,13); r.line("M-34,54 L-46,76",C,5)
+        r.push(-40,-62,1,-36); r.shape("M-28,8 C-28,-26 28,-26 28,8 Z",C); r.line("M0,-18 L0,-25",INK,6); r.pop(); r.pop()
+    r.line("M0,-62 L0,-78",INK,7); r.shape(ell(0,-82,11,8),P)
+    r.shape(ell(0,0,68,66),B); r.shape(ell(0,2,52,50),'#fffaf0')
+    for i in range(12):
+        a=math.pi*i/6; k=36 if i%3==0 else 40; r.line(f"M{k*math.sin(a):.1f},{2-k*math.cos(a):.1f} L{44*math.sin(a):.1f},{2-44*math.cos(a):.1f}",mix(C,'#fffaf0',.35),3.4)
+    for x in(-19,19): r.shape(ell(x,-6,12,11),'#ffffff',sw=4); r.shape(ell(x,-1,5.500,6),INK,flat=True); r.shape(f"M{x-13},-5 C{x-13},-23 {x+13},-23 {x+13},-5 Z",mix(B,'#ffffff',.25),sw=4)
+    r.shape(ell(0,24,12,14),'#5b2b55',sw=4); r.shape(ell(0,31,7,5),'#f58a94',flat=True)
+    for x in(-33,33): r.shape(ell(x,13,7,4.500),'#f8b4ac',flat=True)
+
+def king(r,B,P,C):
+    r.shadow(0,84,96,13)
+    r.shape("M-94,76 C-112,0 -74,-66 0,-66 C74,-66 112,0 94,76 C80,62 64,90 47,76 C32,62 16,90 0,76 C-16,62 -32,90 -47,76 C-64,90 -80,62 -94,76 Z",B)
+    for d in("M-78,-8 L-30,40 M-40,-46 L44,38 M10,-56 L82,16 M78,-8 L30,40 M40,-46 L-44,38 M-10,-56 L-82,16",): r.line(d,mix(B,P,.55),4)
+    r.shape("M-58,-34 C-40,-62 40,-62 58,-34 C62,6 44,30 0,30 C-44,30 -62,6 -58,-34 Z",mix(B,'#fffaf0',.72))
+    r.shape("M-44,-50 L-50,-94 L-24,-76 L0,-104 L24,-76 L50,-94 L44,-50 C20,-60 -20,-60 -44,-50 Z",'#ffc93d')
+    for x,y in((-50,-95),(0,-105),(50,-95)): r.shape(ell(x,y,6.500,6.500),'#e5484d',sw=4)
+    for f in(1,-1): x=-24*f; r.shape(ell(x,-16,13,12),'#ffffff',sw=4); r.shape(ell(x+2*f,-12,6,7),INK,flat=True); r.shape(f"M{x-14},-16 C{x-14},-34 {x+14},-34 {x+14},-16 L{x-14*f},-20 Z",mix(B,'#fffaf0',.4),sw=4); r.shape(ell(-42*f,2,8,5),'#f39a8b',flat=True)
+    r.line("M-15,10 C-6,19 8,19 17,7",INK,4.4); r.shape("M7,14 L13,12 L12,20 Z",'#ffffff',sw=2.6)
+
+def bedroom(r,h=460,rugy=205):
+    woods=['#d9a56f','#d19a63','#deae7a']
+    for i in range(7): r.shape(f"M{i*60},0 L{i*60+60},0 L{i*60+60},{h} L{i*60},{h} Z",woods[i%3],flat=True); r.line(f"M{i*60},0 L{i*60},{h}",'#b57f4c',3)
+    for i,y in enumerate((150,380,270,340,90,300,240)): r.line(f"M{i*60},{y} L{i*60+60},{y}",'#b57f4c',3)
+    r.shape(ell(210,rugy,180,96),'#7fb8a4'); r.shape(ell(210,rugy,154,78),'#a5d3bf',flat=True); r.shape(ell(210,rugy,116,56),'#8cc4ae',flat=True)

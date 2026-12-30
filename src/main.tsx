@@ -1,3 +1,6 @@
+import '@fontsource/jua/400.css'
 import { render } from 'preact'
+import { App } from './ui/App'
+import './ui/styles.css'
 
-render(<h1>오늘도 지켜멍</h1>, document.getElementById('app')!)
+render(<App />, document.getElementById('app')!)

@@ -121,8 +121,8 @@ export interface CardOffer {
   rank: number
   /** 속성 탄환의 속성 */
   element?: Element
-  /** 이번 적에게 지금보다 불리해지는 속성 탄환 */
-  worse?: boolean
+  /** 속성 탄환을 고르면 이번 적에게 지금보다 유리해지는지 */
+  matchup?: 'good' | 'bad' | 'even'
 }
 
 export type CardStyle = 'attack' | 'defense' | 'balanced'

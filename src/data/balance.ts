@@ -7,11 +7,25 @@ export const FIELD = {
   /** 적이 나오는 가로 범위 */
   spawnLeft: 50,
   spawnRight: 370,
+  /** 여기까지 내려와야 공격할 수 있다. 그 위는 화면 위쪽 정보에 가려진다 */
+  sightY: 40,
   /** 적이 방어선에 닿는 높이 */
   wallY: 352,
   unitY: 392,
   dogX: 210,
-  companionX: [128, 292, 56, 364],
+  companionX: [112, 316, 46, 374],
+}
+
+/** 1레벨 능력치. 공격력은 레벨마다 perLevel배가 된다 */
+export const UNIT = {
+  perLevel: 1.1,
+  dog: { attack: 8, attacksPerSec: 1.6, critChance: 0.05 },
+  chick: { attack: 8, attacksPerSec: 1, critChance: 0.05 },
+  sparrow: { attack: 4, attacksPerSec: 2.2, critChance: 0.05 },
+  cat: { attack: 12, attacksPerSec: 0.8, critChance: 0.1 },
+  owl: { attack: 7, attacksPerSec: 1, critChance: 0.05 },
+  worm: { attack: 6, attacksPerSec: 1.2, critChance: 0.05 },
+  mole: { attack: 10, attacksPerSec: 0.7, critChance: 0.05 },
 }
 
 export const COMBAT = {
@@ -101,3 +115,9 @@ export const SKILL = {
   cat25: { value: 0.25 },
   cat40: { cooldown: 12, power: 2.6, radius: 90, status: { duration: 1.8 } },
 }
+
+/** 1단계에서 전투만 시험해 볼 때 쓰는 팀. 성장 기능이 생기면 지운다 */
+export const DEMO = { stage: 8, attackLevel: 3, skillLevel: 10, wallHp: 200, rerolls: 2 }
+
+/** 카드 자동 선택까지 기다리는 시간 */
+export const AUTO_PICK_AFTER = 2

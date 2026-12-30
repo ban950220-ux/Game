@@ -32,7 +32,7 @@ test('single: 방어선에 가장 가까운 적 하나만 맞힌다', () => {
 test('line: 한 줄 위의 적을 모두 맞히고 옆은 맞히지 않는다', () => {
   const b = withSkill('worm-10')
   const { x } = b.units[0]!
-  const onLine = [put(b, x, 250), put(b, x, 150), put(b, x, 50)]
+  const onLine = [put(b, x, 250), put(b, x, 150), put(b, x, 60)]
   put(b, x + 150, 100)
   expect(hitIds(run(b, 0.5))).toEqual(new Set(onLine.map((e) => e.id)))
 })
@@ -44,10 +44,10 @@ test('area: 가장 많이 모인 곳을 맞히고 먼 적은 맞히지 않는다
   expect(hitIds(run(b, 0.5))).toEqual(new Set(crowd.map((e) => e.id)))
 })
 
-test('all: 화면의 모든 적을 맞히고, 아직 안 들어온 적은 빼놓는다', () => {
+test('all: 들어온 적을 모두 맞히고, 아직 덜 들어온 적은 빼놓는다', () => {
   const b = withSkill('mole-40')
-  const seen = [put(b, 60, 10), put(b, 200, 200), put(b, 360, 340)]
-  put(b, 100, -25)
+  const seen = [put(b, 60, 50), put(b, 200, 200), put(b, 360, 340)]
+  put(b, 100, 30)
   expect(hitIds(run(b, 0.2))).toEqual(new Set(seen.map((e) => e.id)))
 })
 

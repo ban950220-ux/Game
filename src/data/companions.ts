@@ -50,6 +50,9 @@ const def = (
   tag: SkillDef['tag'] = 'attack', id = `${owner}-${unlockLevel}`,
 ): SkillDef => ({ id, owner, unlockLevel, name, desc, tag, cooldown, effect })
 
+/** 적을 늦추거나 멈추거나 밀어내면 방어 스킬로 친다. 자동 선택 성향이 이 구분을 쓴다. */
+const HOLDS_BACK: StatusKind[] = ['slow', 'freeze', 'stun', 'push']
+
 const hit = (
   owner: UnitId, level: UnlockLevel, name: string, desc: string, shape: Hit['shape'],
   { cooldown, ...n }: Numbers & { status?: { duration: number; value?: number } }, kind?: StatusKind,
@@ -57,7 +60,7 @@ const hit = (
   const { status, ...rest } = n
   return def(owner, level, name, desc, cooldown, {
     type: 'damage', shape, ...rest, ...(status && kind ? { status: { kind, ...status } } : {}),
-  })
+  }, kind && HOLDS_BACK.includes(kind) ? 'defense' : 'attack')
 }
 
 const passive = (owner: UnitId, level: UnlockLevel, name: string, desc: string, stat: PassiveStat, value: number) =>

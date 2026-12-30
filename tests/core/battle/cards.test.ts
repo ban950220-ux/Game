@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { step } from '../../../src/core/battle/battle'
+import { demoBattle } from '../../../src/app/demo'
+import { createBattle, step } from '../../../src/core/battle/battle'
 import { autoPick, offerCards, pickCard, rerollCards } from '../../../src/core/battle/cards'
 import { gainSkill } from '../../../src/core/battle/skills'
-import type { Battle, CardOffer } from '../../../src/core/battle/types'
-import { unlockedSkills } from '../../../src/data/companions'
+import type { Battle, CardOffer, CardStyle } from '../../../src/core/battle/types'
+import { SKILLS, unlockedSkills } from '../../../src/data/companions'
 import { choosing, emptyField, makeInput, makePlan, playToEnd, run, teamAt } from '../../helpers'
 
 const field = (levels: Parameters<typeof teamAt>[0]) => emptyField({ units: teamAt(levels) })
@@ -46,6 +47,15 @@ describe('나오는 카드', () => {
     gainSkill(b, 'owl-1')
     gainSkill(b, 'owl-1')
     expect(ids(manyOffers(b))).not.toContain('owl-1')
+  })
+
+  test('강화 카드는 얼마나 세지는지 알려주고, 지속 능력은 원래 설명을 보여준다', () => {
+    const b = field({ dog: 1, owl: 1 })
+    gainSkill(b, 'owl-1')
+    gainSkill(b, 'dog-1')
+    const seen = manyOffers(b)
+    expect(seen.find((o) => o.id === 'owl-1')!.desc).toContain('40%')
+    expect(seen.find((o) => o.id === 'dog-1')!.desc).toBe('총알을 한 발 더 쏴요')
   })
 
   test('높은 레벨에서 해금한 카드가 더 자주 나온다', () => {
@@ -153,8 +163,14 @@ describe('자동 선택', () => {
     expect(autoPick([up, def, atk], 'balanced')).toBe(1)
   })
 
+  test('성향에 맞는 강화보다 새 능력을 먼저 배운다', () => {
+    const upDef = offer({ id: 'owl-1', kind: 'upgrade', tag: 'defense' })
+    expect(autoPick([upDef, atk], 'defense')).toBe(1)
+    expect(autoPick([up, upDef], 'defense')).toBe(1)
+  })
+
   test('지금보다 불리해지는 속성 탄환은 고르지 않는다', () => {
-    const bad = offer({ id: 'fire-bullet', element: 'fire', worse: true })
+    const bad = offer({ id: 'fire-bullet', element: 'fire', matchup: 'bad' })
     expect(autoPick([bad, up, up], 'attack')).toBe(1)
   })
 
@@ -164,9 +180,27 @@ describe('자동 선택', () => {
       plan: makePlan({ elements: ['water'], midBoss: { kind: 'dust', element: 'water' } }),
     })
     const seen = manyOffers(b)
-    expect(seen.find((o) => o.id === 'fire-bullet')).toMatchObject({ worse: true })
-    expect(seen.find((o) => o.id === 'electric-bullet')!.worse).toBeFalsy()
+    expect(seen.find((o) => o.id === 'fire-bullet')).toMatchObject({ matchup: 'bad' })
+    expect(seen.find((o) => o.id === 'electric-bullet')).toMatchObject({ matchup: 'good' })
+    expect(seen.find((o) => o.id === 'wood-bullet')).toMatchObject({ matchup: 'even' })
   })
+})
+
+test('적을 늦추거나 멈추거나 밀어내는 스킬은 방어, 나머지 피해 스킬은 공격으로 나뉜다', () => {
+  const defense = Object.values(SKILLS).filter((s) => s.tag === 'defense').map((s) => s.id).sort()
+  expect(defense).toEqual(['cat-40', 'mole-1', 'mole-25', 'mole-40', 'owl-1', 'owl-10', 'owl-25', 'owl-40'])
+})
+
+test('연습 팀으로 한 판을 하면 성향에 따라 배우는 능력이 달라진다', () => {
+  const learned = (style: CardStyle) => {
+    const b = createBattle(demoBattle(1))
+    while (b.skills.length < 4 && b.status !== 'won' && b.status !== 'lost') {
+      if (b.status === 'choosing') pickCard(b, autoPick(b.offers, style))
+      step(b)
+    }
+    return b.skills.map((s) => s.id)
+  }
+  expect(learned('defense')).not.toEqual(learned('attack'))
 })
 
 test('레벨별로 해금되는 스킬', () => {

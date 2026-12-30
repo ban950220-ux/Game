@@ -121,6 +121,15 @@ test('상성이 유리하면 1.5배, 불리하면 0.75배 피해를 준다', () 
   expect(damage('electric')).toBe(0.75)
 })
 
+test('화면 위쪽에 가려져 있는 적은 들어올 때까지 쏘지 않는다', () => {
+  const b = emptyField({ units: [makeUnit('dog', { attack: 1 })] })
+  const e = spawnEnemy(b, { kind: 'dust', element: 'fire', x: 200, y: -30 })
+  const shot = () => run(b, 0.04).some((ev) => ev.type === 'shoot')
+  while (e.y < 39) expect(shot()).toBe(false)
+  run(b, 0.2)
+  expect(b.shots.length).toBeGreaterThan(0)
+})
+
 test('치명타는 2배 피해', () => {
   const b = emptyField({ units: [makeUnit('dog', { attack: 1, critChance: 1 })] })
   spawnEnemy(b, { kind: 'blanket', element: 'fire', x: 200, y: 200 })

@@ -62,7 +62,9 @@ function candidates(b: Battle): [CardOffer, number][] {
       if (skill.effect.type === 'bulletElement') return [[bulletOffer(b, unit.element), weight]]
       const rank = (b.skills.find((s) => s.id === id)?.rank ?? 0) + 1
       if (rank > CARD.maxRank) return []
-      const { name, desc, owner, tag } = skill
+      const { name, owner, tag } = skill
+      const stronger = rank > 1 && skill.effect.type !== 'passive'
+      const desc = stronger ? `위력이 ${percent(CARD.powerPerRank)} 더 세져요` : skill.desc
       return [[{ kind: rank === 1 ? 'new' : 'upgrade', id, name, desc, owner, tag, rank }, weight]]
     }),
   )
@@ -72,10 +74,12 @@ function bulletOffer(b: Battle, current: Element | null): CardOffer {
   const element = b.rng.pick(ELEMENT_IDS.filter((e) => e !== current))
   const enemies = [...b.plan.elements, b.plan.midBoss.element, ...(b.plan.mainBoss ? [b.plan.mainBoss.element] : [])]
   const value = (attacker: Element | null) => enemies.reduce((sum, e) => sum + elementMultiplier(attacker, e), 0)
+  const change = value(element) - value(current)
   const { name } = ELEMENTS[element]
   return {
     kind: 'new', id: `${element}-bullet`, name: `${name} 탄환`, desc: `강아지 총알이 ${name} 속성이 돼요`,
-    owner: 'dog', tag: 'attack', rank: 1, element, worse: value(element) < value(current),
+    owner: 'dog', tag: 'attack', rank: 1, element,
+    matchup: change > 0 ? 'good' : change < 0 ? 'bad' : 'even',
   }
 }
 
@@ -97,9 +101,12 @@ export function rerollCards(b: Battle): boolean {
   return true
 }
 
-/** 성향에 맞는 카드를 고른다. 링크 > 성향 > 새 능력 > 강화 > 채움 순서이고, 불리해지는 카드는 피한다. */
+/**
+ * 링크 > 새 능력 > 강화 > 채움 순서로 고르고, 같은 종류끼리는 성향에 맞는 것을 고른다.
+ * 성향을 앞세우면 같은 스킬만 강화하다가 새 능력을 못 배워 승률이 크게 떨어진다.
+ */
 export function autoPick(offers: CardOffer[], style: CardStyle): number {
   const kinds = { link: 100, new: 3, upgrade: 2, filler: 1 }
-  const score = (o: CardOffer) => kinds[o.kind] + (o.tag === style ? 10 : 0) - (o.worse ? 50 : 0)
+  const score = (o: CardOffer) => kinds[o.kind] + (o.tag === style ? 0.5 : 0) - (o.matchup === 'bad' ? 50 : 0)
   return offers.reduce((best, o, i) => (score(o) > score(offers[best]!) ? i : best), 0)
 }

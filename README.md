@@ -4,7 +4,25 @@
 
 혼자, 또는 가까운 사람들과 즐기려고 만드는 비영리 게임입니다.
 
-![주요 화면 시안](docs/images/screens.png)
+![지금 해볼 수 있는 전투 화면](docs/images/stage1.png)
+
+## 해보기
+
+[Node.js](https://nodejs.org) 22 이상이 필요합니다. 처음 한 번은 `npm install`을 실행합니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `npm run dev` | 개발하면서 바로 보기 |
+| `npm run build:single` | 인터넷 없이 여는 파일 하나(`dist-single/index.html`) 만들기 |
+| `npm test` | 규칙 검사 |
+| `npm run e2e` | 폰 크기 화면에서 실제로 진행하는 검사 |
+
+주소 뒤에 `?seed=1`을 붙이면 같은 판을 다시 하고, `?speed=20`을 붙이면 빨리 감습니다.
+
+## 문서
+
 
 - [기획서](docs/superpowers/specs/2026-12-29-guard-dog-design.md)
 - [1차 버전 개발 계획](docs/superpowers/plans/2026-12-29-guard-dog-v1.md)
+- [개발 기록](docs/progress.md)
+- [화면 시안](docs/images/screens.png)
