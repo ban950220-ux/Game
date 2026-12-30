@@ -182,13 +182,13 @@ export const DOG = {
 }
 
 /** 강화 비용. 레벨마다 growth배가 되고, steadyFrom 레벨부터는 steadyGrowth배가 된다. fullPriceAt 레벨 전에는 낮을수록 더 싸다 */
-export const COST = { base: 1800, fullPriceAt: 18, growth: 1.109, steadyFrom: 80, steadyGrowth: 1.103, speed: 1.5, crit: 1.5 }
+export const COST = { base: 18_000, fullPriceAt: 18, growth: 1.109, steadyFrom: 80, steadyGrowth: 1.103, speed: 1.5, crit: 1.5 }
 
 /**
  * 방치 수입. 초당 골드는 통과한 스테이지마다 perStage배가 된다.
  * buyGems개로 buyHours시간치를 바로 받을 수 있다.
  */
-export const IDLE = { base: 0.15, perStage: 1.22, maxHours: 24, buyGems: 100, buyHours: 6 }
+export const IDLE = { base: 1.5, perStage: 1.22, maxHours: 24, buyGems: 100, buyHours: 6 }
 
 /** 이기면 방치 winMinutes분치, 지면 그 lossShare만큼에서 도달한 웨이브 비율로 받는다 */
 export const REWARD = { winMinutes: 30, lossShare: 0.6 }
