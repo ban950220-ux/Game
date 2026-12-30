@@ -77,24 +77,26 @@ export function reduce(s: GameState, a: Action): GameState {
   }
 }
 
-function endBattle(s: GameState, { stage, wave, won }: Extract<Action, { type: 'battle-end' }>): GameState {
-  const next = {
-    ...(won ? giveBossShards(s, stage) : s),
-    gold: s.gold + stageReward(stage, wave, won),
-    bestStage: won ? Math.max(s.bestStage, stage) : s.bestStage,
-  }
-  return s.settings.autoContinue ? upgradeAll(equipBest(mergeAll(starUpAll(next)))) : next
+export interface BattleReward {
+  gold: number
+  /** 보스를 잡고 받는 조각 */
+  shards: { id: CompanionId; amount: number }[]
 }
 
-/** 잡은 보스마다 가진 동료 중 한 명의 조각을 준다. */
-function giveBossShards(s: GameState, stage: number): GameState {
+/** 이 판이 끝나면 받을 것. 잡은 보스마다 가진 동료 중 한 명의 조각을 준다. */
+export function battleReward(s: GameState, stage: number, wave: number, won: boolean): BattleReward & { rng: number } {
   const rng = createRng(s.rng)
+  const bosses = !won ? [] : stage % MAIN_BOSS.every === 0 ? (['mid', 'main'] as const) : (['mid'] as const)
+  const shards = bosses.map((boss) => ({ id: rng.pick(ownedCompanions(s)), amount: bossShards(boss) }))
+  return { gold: stageReward(stage, wave, won), shards, rng: rng.state }
+}
+
+function endBattle(s: GameState, { stage, wave, won }: Extract<Action, { type: 'battle-end' }>): GameState {
+  const { gold, shards, rng } = battleReward(s, stage, wave, won)
   const companions = { ...s.companions }
-  for (const boss of stage % MAIN_BOSS.every === 0 ? (['mid', 'main'] as const) : (['mid'] as const)) {
-    const id = rng.pick(ownedCompanions(s))
-    companions[id] = { ...companions[id]!, shards: companions[id]!.shards + bossShards(boss) }
-  }
-  return { ...s, companions, rng: rng.state }
+  for (const { id, amount } of shards) companions[id] = { ...companions[id]!, shards: companions[id]!.shards + amount }
+  const next = { ...s, gold: s.gold + gold, companions, rng, bestStage: won ? Math.max(s.bestStage, stage) : s.bestStage }
+  return s.settings.autoContinue ? upgradeAll(equipBest(mergeAll(starUpAll(next)))) : next
 }
 
 function collectIdle(s: GameState, at: Moment): GameState {

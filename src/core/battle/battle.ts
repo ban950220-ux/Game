@@ -48,6 +48,16 @@ export function createBattle(input: BattleInput): Battle {
   }
 }
 
+/** 싸우는 중에 강해진 능력치를 이번 판에도 반영한다. 방어선은 남은 비율을 지킨다. 팀과 스킬은 바뀌지 않는다. */
+export function applyStats(b: Battle, input: BattleInput): void {
+  for (const unit of b.units) {
+    const now = input.units.find((u) => u.id === unit.id)
+    if (now) Object.assign(unit, { attack: now.attack, attacksPerSec: now.attacksPerSec, critChance: now.critChance })
+  }
+  b.wallHp *= input.wallHp / b.wallMaxHp
+  b.wallMaxHp = input.wallHp
+}
+
 /** 1/30초 진행한다. 진행 중일 때만 움직인다. */
 export function step(b: Battle): BattleEvent[] {
   if (b.status !== 'running') return []

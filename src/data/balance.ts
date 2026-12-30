@@ -126,6 +126,10 @@ export const SKILL = {
 /** 1단계에서 전투만 시험해 볼 때 쓰는 팀. 성장 기능이 생기면 지운다 */
 export const DEMO = { stage: 8, attackLevel: 3, skillLevel: 10, wallHp: 200, rerolls: 2 }
 
+/** 출전 준비와 결과 화면에서 저절로 넘어가기까지의 시간 */
+export const PREP_SECONDS = 5
+export const RESULT_SECONDS = 3
+
 /** 카드 자동 선택까지 기다리는 시간 */
 export const AUTO_PICK_AFTER = 2
 
