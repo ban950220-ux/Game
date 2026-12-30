@@ -16,6 +16,7 @@
 | `npm run build:single` | 인터넷 없이 여는 파일 하나(`dist-single/index.html`) 만들기 |
 | `npm test` | 규칙 검사 |
 | `npm run e2e` | 폰 크기 화면에서 실제로 진행하는 검사 |
+| `npm run deploy` | Cloudflare Workers에 올리기 |
 | `npm run balance` | 며칠씩 모의로 해 보며 성장 속도 재기(약 1분) |
 
 주소 뒤에 `?seed=1`을 붙이면 같은 판을 다시 하고, `?speed=20`을 붙이면 빨리 감습니다.

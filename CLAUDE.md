@@ -9,6 +9,7 @@
 - `npm run e2e` - 폰 크기 화면 검사(약 1분). 빌드와 서버 실행까지 알아서 한다. 하나만: `npx playwright test gems -g "이름"`
 - `npm run balance -- [날짜=14] [사람 수=15]` - 성장 속도 재기(약 1분). 목표를 벗어나면 실패로 끝난다
 - `npm run build:single` - 파일 하나로 된 게임(`dist-single/index.html`)
+- `CLOUDFLARE_ACCOUNT_ID=... npm run deploy` - Cloudflare Workers(`guard-dog`)에 올리기. 하기 전에 확인받는다. 되돌리기는 `npx wrangler rollback`
 - `python3 tools/sprites/build.py` - 캐릭터 그림 다시 만들기, `node tools/icons.mjs` - 앱 아이콘 다시 만들기
 
 ## 구조
@@ -17,6 +18,7 @@
 - `src/data` - 동료, 적, 아이템, 미션 표. **조정하는 숫자는 모두 `src/data/balance.ts`에** 둔다
 - `src/view` - 캔버스 그리기, `src/ui` - 화면(Preact), `src/app` - 시간, 저장, 소리, 오프라인처럼 브라우저와 닿는 부분
 - `src/sim` - 화면 없이 며칠을 해 보는 모의 플레이
+- `hosting/worker.ts` - 올린 파일을 내주는 서버 코드. `tools/pack.mjs`가 빌드 결과와 묶어 `dist-worker/`에 만든다
 
 ## 규칙
 
@@ -41,6 +43,8 @@
 - `Address in use`나 `Found another Vite preview process`가 나오면 앞 실행의 서버가 아직 꺼지는 중이다. 잠시 뒤 다시 돌린다
 - `BattleView`의 `stamp`와 `SpriteBank.drawMany`는 ctx에 배율만 걸려 있다고 보고 그린다. 회전이나 이동을 건 채로 부르지 않는다
 - 적마다 그리는 것은 `stamp`나 `drawMany`로 한 번 그려 두고 쓴다. 매번 새로 그리면 성능 검사(`perf.spec.ts`)를 넘지 못한다
+- Cloudflare 정적 파일(`assets`) 설정으로 바꾸지 않는다. 클라우드 세션에서는 인증 값이 바뀌어 올리기가 401로 실패한다
+- 게임 주소는 계정 이름이 들어 있어서 저장소에 적지 않는다
 - 카드가 뜬 뒤 0.35초 동안의 누름은 일부러 무시한다(`aria-disabled`)
 
 ## 문서
