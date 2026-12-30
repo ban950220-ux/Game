@@ -29,11 +29,13 @@ export interface BattleInput {
   units: UnitStats[]
   wallHp: number
   rerolls: number
+  /** 강아지 총. 샷건은 가까운 적에게 여러 발을 퍼뜨린다 */
+  gun?: 'single' | 'spread'
 }
 
-export type StatusKind = 'slow' | 'freeze' | 'stun' | 'sleep' | 'root' | 'burn' | 'push'
+export type StatusKind = 'slow' | 'freeze' | 'stun' | 'sleep' | 'root' | 'burn' | 'mark' | 'push'
 
-/** 적에게 걸린 상태. burn은 초당 피해, slow는 줄어드는 속도 비율을 value에 담는다. */
+/** 적에게 걸린 상태. burn은 초당 피해, slow는 줄어드는 속도 비율, mark는 더 받는 피해 비율을 value에 담는다. */
 export interface ActiveStatus {
   kind: Exclude<StatusKind, 'push'>
   until: number
@@ -65,6 +67,7 @@ export interface Enemy {
   age: number
   attackIn: number
   statuses: ActiveStatus[]
+  lastHitBy: UnitId | null
 }
 
 export interface UnitState extends UnitStats {
@@ -85,6 +88,8 @@ export interface Shot {
   crit: boolean
   /** 앞으로 더 뚫을 수 있는 적의 수 */
   pierce: number
+  /** 더 날아갈 수 있는 거리 */
+  range: number
   hitIds: number[]
 }
 
@@ -160,6 +165,10 @@ export interface Battle {
   shots: Shot[]
   zones: Zone[]
   strikes: PendingStrike[]
+  gun: 'single' | 'spread'
+  /** 길고양이의 '아홉 목숨'을 썼는지, 언제까지 방어선이 깎이지 않는지 */
+  usedLife: boolean
+  safeUntil: number
   /** 방어선 체력보다 먼저 깎이는 보호막 */
   shield: number
   level: number
@@ -180,6 +189,8 @@ export type BattleEvent =
   | { type: 'revive'; enemyId: number; x: number; y: number }
   | { type: 'wall-hit'; enemyId: number; damage: number; x: number; y: number }
   | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[] }
+  /** 특수 스킬이 작동했다 */
+  | { type: 'special'; unit: CompanionId; x: number; y: number; radius: number }
   | { type: 'level-up'; level: number }
   | { type: 'won' }
   | { type: 'lost' }

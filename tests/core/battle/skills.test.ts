@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import { gainSkill } from '../../../src/core/battle/skills'
 import type { Battle, BattleEvent, Enemy } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
-
 import { SKILLS } from '../../../src/data/companions'
 import { emptyField, makeUnit, run } from '../../helpers'
 

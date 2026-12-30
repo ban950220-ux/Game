@@ -1,4 +1,5 @@
 import { COST, IDLE, REWARD, WAVE } from '../data/balance'
+import { equipBonus } from './items'
 import { isMaxLevel, type UpgradeTarget } from './stats'
 import type { DogStat, GameState } from './state'
 
@@ -32,7 +33,8 @@ export function idleAmount({ bestStage, from, to, bonusUntil, bonus, always = 0 
 export const idleGold = (span: IdleSpan) => Math.floor(idleAmount(span) + 1e-6)
 
 /** 지금 스테이지에서 방치로 그 시간 동안 버는 골드 */
-export const goldForHours = (s: GameState, hours: number) => Math.floor(idleRate(s.bestStage) * hours * 3600)
+export const goldForHours = (s: GameState, hours: number) => 
+  Math.floor(idleRate(s.bestStage) * (1 + equipBonus(s).idle) * hours * 3600)
 
 /** 보석으로 방치 수입을 바로 받는다. */
 export function buyIdle(s: GameState): GameState {

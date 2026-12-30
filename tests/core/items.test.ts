@@ -1,0 +1,154 @@
+import { describe, expect, test } from 'vitest'
+import { goldForHours } from '../../src/core/economy'
+import { buildBattleInput, pendingIdle, reduce } from '../../src/core/game'
+import { equipBest, equipBonus, mergeAll } from '../../src/core/items'
+import { newGame, type GameState, type Item } from '../../src/core/state'
+import type { Grade, ItemKind } from '../../src/data/items'
+import { spawnEnemy } from '../../src/core/battle/waves'
+import { gainSkill } from '../../src/core/battle/skills'
+import { emptyField, HUGE, makePlan, makeUnit, run } from '../helpers'
+
+const bag = (...list: [ItemKind, Grade][]): GameState => ({
+  ...newGame(0, 1),
+  nextId: 100,
+  equipped: { gun: null, scarf: null, toy: null },
+  items: list.map(([kind, grade], i): Item => ({ uid: `t${i}`, kind, grade })),
+})
+const times = <T>(n: number, v: T): T[] => Array.from({ length: n }, () => v)
+const contents = (s: GameState) => s.items.map((i) => `${i.kind}:${i.grade}`).sort()
+const input = (s: GameState) => buildBattleInput(s, makePlan(), 1, { now: 0, tz: 0 })
+
+describe('합치기', () => {
+  test('일반 3개는 희귀 1개, 9개는 영웅 1개가 된다', () => {
+    expect(contents(mergeAll(bag(...times(3, ['old-doll', 0] as [ItemKind, Grade]))))).toEqual(['old-doll:1'])
+    expect(contents(mergeAll(bag(...times(9, ['old-doll', 0] as [ItemKind, Grade]))))).toEqual(['old-doll:2'])
+    expect(contents(mergeAll(bag(...times(5, ['old-doll', 0] as [ItemKind, Grade]))))).toEqual(['old-doll:0', 'old-doll:0', 'old-doll:1'])
+  })
+
+  test('이름이나 등급이 다르면 합치지 않는다', () => {
+    const s = bag(['old-doll', 0], ['old-doll', 0], ['old-doll', 1], ['squeaky-ball', 0])
+    expect(contents(mergeAll(s))).toEqual(contents(s))
+  })
+
+  test('낀 아이템은 재료로 쓰지 않는다', () => {
+    const s = bag(...times(3, ['red-scarf', 0] as [ItemKind, Grade]))
+    s.equipped.scarf = 't1'
+    expect(mergeAll(s)).toEqual(s)
+  })
+
+  test('전설은 합쳐서 만들고, 더 합치지 않는다', () => {
+    expect(contents(mergeAll(bag(...times(3, ['red-scarf', 2] as [ItemKind, Grade]))))).toEqual(['red-scarf:3'])
+    const s = bag(...times(3, ['red-scarf', 3] as [ItemKind, Grade]))
+    expect(mergeAll(s).items).toHaveLength(3)
+  })
+
+  test('새로 만든 아이템의 번호는 겹치지 않는다', () => {
+    const s = mergeAll(bag(...times(6, ['old-doll', 0] as [ItemKind, Grade]), ...times(3, ['red-scarf', 0] as [ItemKind, Grade])))
+    expect(new Set(s.items.map((i) => i.uid)).size).toBe(3)
+  })
+})
+
+describe('추천 장착', () => {
+  test('칸마다 등급이 가장 높은 것을 낀다', () => {
+    const s = equipBest(bag(['red-scarf', 0], ['check-scarf', 2], ['bone-pistol', 1], ['snack-shotgun', 0]))
+    expect(s.equipped).toEqual({ gun: 't2', scarf: 't1', toy: null })
+  })
+
+  test('등급이 같으면 지금 낀 것을 그대로 둔다', () => {
+    const s = bag(['red-scarf', 1], ['check-scarf', 1])
+    s.equipped.scarf = 't1'
+    expect(equipBest(s).equipped.scarf).toBe('t1')
+  })
+
+  test('연속 도전을 켜 두면 판이 끝날 때 합치고 낀다', () => {
+    const s = bag(...times(3, ['squeaky-ball', 0] as [ItemKind, Grade]))
+    const end = reduce(s, { type: 'battle-end', stage: 1, wave: 1, won: false })
+    expect(contents(end)).toEqual(['squeaky-ball:1'])
+    expect(end.equipped.toy).toBe(end.items[0]!.uid)
+  })
+})
+
+describe('효과', () => {
+  const wearing = (...list: [ItemKind, Grade][]) => equipBest(bag(...list))
+  const plain = input(bag())
+
+  test('등급마다 5, 10, 20, 40%다', () => {
+    expect(([0, 1, 2, 3] as Grade[]).map((g) => equipBonus(wearing(['red-scarf', g])).attack)).toEqual([0.05, 0.1, 0.2, 0.4])
+  })
+
+  test('영웅 빨간 스카프는 강아지 공격력을 20% 올리고 동료는 그대로다', () => {
+    const got = input(wearing(['red-scarf', 2]))
+    expect(got.units[0]!.attack / plain.units[0]!.attack).toBeCloseTo(1.2)
+    expect(got.units[1]!.attack).toBe(plain.units[1]!.attack)
+  })
+
+  test('총과 스카프의 공격력은 더해진다', () => {
+    expect(equipBonus(wearing(['red-scarf', 2], ['bone-pistol', 1])).attack).toBeCloseTo(0.3)
+  })
+
+  test('체크 스카프는 방어선, 삑삑이 공은 공격 속도, 낡은 인형은 방치 골드를 올린다', () => {
+    expect(input(wearing(['check-scarf', 1])).wallHp / plain.wallHp).toBeCloseTo(1.1)
+    expect(input(wearing(['squeaky-ball', 1])).units[0]!.attacksPerSec / plain.units[0]!.attacksPerSec).toBeCloseTo(1.1)
+    const doll = wearing(['old-doll', 3])
+    const hour = { now: 3_600_000, tz: 0 }
+    expect(pendingIdle(doll, hour) / pendingIdle(bag(), hour)).toBeCloseTo(1.4)
+    expect(goldForHours(doll, 1) / goldForHours(bag(), 1)).toBeCloseTo(1.4)
+  })
+
+  test('가지고 있지 않은 아이템은 낄 수 없다', () => {
+    const s = bag(['red-scarf', 0])
+    expect(reduce(s, { type: 'equip', uid: 'nope' })).toBe(s)
+    expect(reduce(s, { type: 'equip', uid: 't0' }).equipped.scarf).toBe('t0')
+  })
+})
+
+describe('간식 샷건', () => {
+  const field = (gun: 'single' | 'spread', y: number) => {
+    const b = emptyField({ units: [makeUnit('dog', { attack: 100 })], gun })
+    const e = spawnEnemy(b, { kind: 'blanket', element: 'fire', x: 210, y })
+    e.hp = e.maxHp = e.baseHp = HUGE
+    return { b, e }
+  }
+
+  test('한 번에 5발을 퍼뜨리고 한 발의 위력은 30%다', () => {
+    const { b } = field('spread', 330)
+    run(b, 0.04)
+    expect(b.shots).toHaveLength(5)
+    expect(b.shots[0]!.damage).toBeCloseTo(30)
+    expect(new Set(b.shots.map((s) => s.vx.toFixed(1))).size).toBe(5)
+  })
+
+  test('가까우면 권총보다 세고, 닿지 않는 먼 적은 쏘지 않는다', () => {
+    const damage = (gun: 'single' | 'spread', y: number) => {
+      const { b, e } = field(gun, y)
+      run(b, 0.9)
+      return HUGE - e.hp
+    }
+    expect(damage('spread', 330)).toBeGreaterThan(damage('single', 330))
+    expect(damage('spread', 50)).toBe(0)
+    expect(damage('single', 50)).toBeGreaterThan(0)
+  })
+
+  test('총알은 닿는 거리에서 사라져, 뒤에 있는 먼 적은 맞지 않는다', () => {
+    const { b, e } = field('spread', 330)
+    e.x = 60
+    const far = spawnEnemy(b, { kind: 'blanket', element: 'fire', x: 210, y: 45 })
+    run(b, 0.9)
+    expect(b.shots.every((s) => s.y > 392 - 310)).toBe(true)
+    expect(far.hp).toBe(far.maxHp)
+  })
+
+  test('멀리서 멈추는 알림 벌레에게도 닿는다', () => {
+    const b = emptyField({ units: [makeUnit('dog', { attack: 100 })], gun: 'spread' })
+    const bug = spawnEnemy(b, { kind: 'bug', element: 'fire', x: 60, y: 160 })
+    run(b, 1)
+    expect(bug.hp).toBeLessThan(bug.maxHp)
+  })
+
+  test('총알 추가 카드를 얻으면 퍼지는 수가 는다', () => {
+    const { b } = field('spread', 330)
+    gainSkill(b, 'dog-1')
+    run(b, 0.04)
+    expect(b.shots).toHaveLength(7)
+  })
+})

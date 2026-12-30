@@ -1,10 +1,11 @@
-import { COMBAT, FIELD, LINK, MAIN_BOSS, MID_BOSS, SKILL_TIMING, WAVE } from '../../data/balance'
+import { COMBAT, FIELD, ITEM, LINK, MAIN_BOSS, MID_BOSS, SKILL_TIMING, WAVE } from '../../data/balance'
 import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
 import { applyStatus, damageEnemy, distance, inField, isDisabled, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
 import { updateSkills, updateZones } from './skills'
-import type { Battle, BattleEvent, BattleInput, UnitState } from './types'
+import { burstOnKill, cheerSpeed, healWall, holdWall, wardFactor } from './specials'
+import type { Battle, BattleEvent, BattleInput, Enemy, UnitState } from './types'
 import { summonDust, updateWaves } from './waves'
 
 /** 전투는 항상 이 간격으로만 진행한다. */
@@ -25,6 +26,9 @@ export function createBattle(input: BattleInput): Battle {
     wallHp: input.wallHp,
     wallMaxHp: input.wallHp,
     shield: 0,
+    gun: input.gun ?? 'single',
+    usedLife: false,
+    safeUntil: 0,
     units: input.units.map((u) => ({
       ...u,
       x: u.id === 'dog' ? FIELD.dogX : FIELD.companionX[slot++ % FIELD.companionX.length]!,
@@ -52,12 +56,13 @@ export function step(b: Battle): BattleEvent[] {
   updateWaves(b, events)
   moveEnemies(b, events)
   summonDust(b, DT)
-  if (b.wallHp <= 0) {
+  if (b.wallHp <= 0 && !holdWall(b, events)) {
     b.wallHp = 0
     b.status = 'lost'
     events.push({ type: 'lost' })
     return events
   }
+  healWall(b, DT, events)
   updateStatuses(b, events)
   for (const unit of b.units) attackWith(b, unit, events)
   updateSkills(b, DT, events)
@@ -84,11 +89,12 @@ function moveEnemies(b: Battle, events: BattleEvent[]): void {
 
     if (isDisabled(e)) continue
     const stopY = def.stopY ?? FIELD.wallY
-    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * DT)
+    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * wardFactor(b, e) * DT)
     if (e.y < stopY) continue
     e.attackIn -= DT
     if (e.attackIn > 0) continue
     e.attackIn += COMBAT.enemyAttackEvery
+    if (b.time < b.safeUntil) continue
     const damage = e.damage * growth
     const blocked = Math.min(b.shield, damage)
     b.shield -= blocked
@@ -101,39 +107,57 @@ function attackWith(b: Battle, unit: UnitState, events: BattleEvent[]): void {
   if (unit.attacksPerSec <= 0) return
   unit.cooldown -= DT
   if (unit.cooldown > 0) return
-  const targets = targetsByWall(b)
+  const spread = unit.id === 'dog' && b.gun === 'spread'
+  const range = spread ? ITEM.spread.range : Infinity
+  const targets = targetsByWall(b).filter((e) => distance(e, unit) <= range + e.radius)
   if (targets.length === 0) {
     unit.cooldown = 0
     return
   }
-  const speed = unit.attacksPerSec * b.buffs.speed * (1 + passiveTotal(b, 'attackSpeed', unit.id))
+  const speed = unit.attacksPerSec * b.buffs.speed * (1 + passiveTotal(b, 'attackSpeed', unit.id) + cheerSpeed(b))
   unit.cooldown += 1 / speed
-  const count = 1 + passiveTotal(b, 'extraShot', unit.id)
+  const extra = passiveTotal(b, 'extraShot', unit.id)
   const pierce = passiveTotal(b, 'pierce', unit.id)
+  events.push({ type: 'shoot', unit: unit.id })
+  if (spread) {
+    const { pellets, extraPellets, angle, power } = ITEM.spread
+    const count = pellets + extra * extraPellets
+    for (let i = 0; i < count; i++) {
+      fire(b, unit, targets[0]!, { x: unit.x, turn: (i - (count - 1) / 2) * angle, power, pierce, range })
+    }
+    return
+  }
+  const count = 1 + extra
   for (let i = 0; i < count; i++) {
     // 적이 총알보다 적으면 남는 총알은 살짝 옆에서 나란히 쏜다
     const target = targets[i % targets.length]!
     const lane = Math.floor(i / targets.length)
     const x = unit.x + Math.ceil(lane / 2) * (lane % 2 ? 1 : -1) * SKILL_TIMING.shotSpread
-    const flight = distance(target, { x, y: unit.y }) / COMBAT.shotSpeed
-    const dx = target.x - unit.x
-    const dy = target.y + target.speed * speedFactor(target) * flight - unit.y
-    const length = Math.hypot(dx, dy) || 1
-    b.shots.push({
-      id: b.nextId++,
-      owner: unit.id,
-      element: unit.element,
-      x,
-      y: unit.y,
-      vx: (dx / length) * COMBAT.shotSpeed,
-      vy: (dy / length) * COMBAT.shotSpeed,
-      damage: unit.attack * b.buffs.attack,
-      crit: b.rng.next() < unit.critChance,
-      pierce,
-      hitIds: [],
-    })
+    fire(b, unit, target, { x, turn: 0, power: 1, pierce, range })
   }
-  events.push({ type: 'shoot', unit: unit.id })
+}
+
+/** 적이 움직일 자리를 겨눠 한 발 쏜다. turn은 옆으로 트는 각도(라디안) */
+function fire(
+  b: Battle, unit: UnitState, target: Enemy, o: { x: number; turn: number; power: number; pierce: number; range: number },
+): void {
+  const flight = distance(target, { x: o.x, y: unit.y }) / COMBAT.shotSpeed
+  const dy = target.y + target.speed * speedFactor(target) * flight - unit.y
+  const angle = Math.atan2(dy, target.x - unit.x) + o.turn
+  b.shots.push({
+    id: b.nextId++,
+    owner: unit.id,
+    element: unit.element,
+    x: o.x,
+    y: unit.y,
+    vx: Math.cos(angle) * COMBAT.shotSpeed,
+    vy: Math.sin(angle) * COMBAT.shotSpeed,
+    damage: unit.attack * b.buffs.attack * o.power,
+    crit: b.rng.next() < unit.critChance,
+    pierce: o.pierce,
+    range: o.range,
+    hitIds: [],
+  })
 }
 
 function moveShots(b: Battle, events: BattleEvent[]): void {
@@ -151,14 +175,16 @@ function moveShots(b: Battle, events: BattleEvent[]): void {
       }
       if (s.pierce-- <= 0) return false
     }
-    return inField(s.x, s.y)
+    s.range -= COMBAT.shotSpeed * DT
+    return s.range > 0 && inField(s.x, s.y)
   })
 }
 
 function removeDead(b: Battle, events: BattleEvent[]): void {
-  if (!b.enemies.some((e) => e.hp <= 0)) return
+  const dead = b.enemies.filter((e) => e.hp <= 0)
+  if (dead.length === 0) return
   b.enemies = b.enemies.filter((e) => {
-    if (e.hp > 0) return true
+    if (!dead.includes(e)) return true
     if (e.boss === 'five-more-minutes' && !e.revived) {
       e.revived = true
       e.hp = e.maxHp * MAIN_BOSS.revive
@@ -170,4 +196,6 @@ function removeDead(b: Battle, events: BattleEvent[]): void {
     events.push({ type: 'kill', enemyId: e.id, kind: e.kind, role: e.role, x: e.x, y: e.y })
     return false
   })
+  // 터져서 새로 쓰러진 적은 다음 칸에 정리한다
+  for (const e of dead) if (e.hp <= 0) burstOnKill(b, e, events)
 }

@@ -1,4 +1,4 @@
-import { BOSS_CONTROL, COMBAT, FIELD, SKILL_TIMING } from '../../data/balance'
+import { BOSS_CONTROL, COMBAT, FIELD, SKILL_TIMING, SPECIAL } from '../../data/balance'
 import { SKILLS, type PassiveStat } from '../../data/companions'
 import { elementMultiplier } from '../element'
 import type { Element, UnitId } from '../types'
@@ -15,9 +15,21 @@ export function damageEnemy(b: Battle, e: Enemy, amount: number, by: Source, eve
   const multiplier = elementMultiplier(by.element, e.element)
   const boss = e.role === 'normal' ? 1 : 1 + passiveTotal(b, 'bossDamage')
   const frozen = isFrozen(e) ? 1 + passiveTotal(b, 'frozenDamage') : 1
-  const damage = amount * multiplier * boss * frozen * (by.crit ? COMBAT.critMultiplier : 1)
+  const marked = 1 + (e.statuses.find((s) => s.kind === 'mark')?.value ?? 0)
+  const damage = amount * multiplier * boss * frozen * marked * (by.crit ? COMBAT.critMultiplier : 1)
   e.hp -= damage
+  e.lastHitBy = by.unit
   events.push({ type: 'hit', enemyId: e.id, unit: by.unit, damage, crit: by.crit, multiplier, x: e.x, y: e.y })
+  if (by.unit === 'worm') underline(b, e)
+}
+
+/** 책벌레 '밑줄 긋기': 3성부터 책벌레가 맞힌 적은 피해를 더 받고, 5성은 보스에게 두 배다. */
+function underline(b: Battle, e: Enemy): void {
+  const worm = b.units.find((u) => u.id === 'worm')
+  if (!worm || worm.star < 3) return
+  const { mark, duration, bossRate } = SPECIAL.worm
+  const value = mark * (worm.star >= 5 && e.role !== 'normal' ? bossRate : 1)
+  applyStatus(b, e, { kind: 'mark', duration, value }, worm, 1)
 }
 
 /** 이번 판에 얻은 지속 능력의 합. owner를 주면 그 동료가 가진 것만 더한다. */
@@ -40,9 +52,10 @@ export function applyStatus(
     return
   }
   const burn = kind === 'burn'
+  const holdsBack = !burn && kind !== 'mark'
   const next = {
     kind,
-    until: b.time + status.duration * (burn ? 1 : control),
+    until: b.time + status.duration * (holdsBack ? control : 1),
     value: burn ? value * unit.attack * b.buffs.attack * scale : value,
     unit: unit.id,
     element: unit.element,

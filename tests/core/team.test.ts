@@ -30,6 +30,14 @@ test('레벨 차이가 크면 상성보다 레벨을 본다', () => {
   expect(bestTeam(s, versus('water'))).not.toContain('cat')
 })
 
+test('힘이 비슷하면 링크가 많은 팀을 고른다', () => {
+  const all = versus('water', 'fire', 'wood', 'earth', 'electric')
+  const neutral = { ...all, midBoss: { ...all.midBoss, element: 'wood' as const } }
+  expect(bestTeam(everyone(14), neutral).toSorted()).toEqual(['cat', 'chick', 'mole', 'owl'])
+  // 이어진 4명이라 링크가 3개다
+  expect(bestTeam(everyone(15), neutral).toSorted()).toEqual(['cat', 'mole', 'owl', 'worm'])
+})
+
 test('동료가 2명뿐이면 2명 팀이다', () => {
   expect(bestTeam(owning({ cat: 1, owl: 9 }), versus('water')).toSorted()).toEqual(['cat', 'owl'])
 })

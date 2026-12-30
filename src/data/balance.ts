@@ -144,7 +144,33 @@ export const LINK = {
 /** 추천 팀을 고르는 점수. skillsPerSec는 스킬까지 더한 초당 공격 횟수를 어림한 값 */
 export const TEAM = { size: 4, perLink: 0.08, skillsPerSec: 1.5 }
 
-export const STAR = { max: 5, perStar: 0.2 }
+/** 성마다 처음 공격력의 perStar만큼 오른다. 5성에서 남는 같은 동료는 방치 extraHours시간치 골드가 된다 */
+export const STAR = { max: 5, perStar: 0.2, shardsPerCopy: 10, extraHours: 4 }
+
+/** 특수 스킬. 값이 둘이면 [3성, 5성] */
+export const SPECIAL = {
+  owl: { depth: 110, slow: [0.25, 0.4] as const },
+  chick: { radius: 60, power: 1.5 },
+  mole: { every: 10, heal: [0.03, 0.06] as const },
+  sparrow: { speed: [0.1, 0.2] as const },
+  worm: { mark: 0.15, duration: 4, bossRate: 2 },
+  /** safeFor초 동안은 방어선이 깎이지 않는다 */
+  cat: { safeFor: 3, heal: [0, 0.3] as const },
+}
+
+/** 뽑기. rates와 itemGrades(일반, 희귀, 영웅, 전설)는 화면에 그대로 공개한다 */
+export const GACHA = {
+  price: 50, pity: 50, welcomeCount: 10, goldHours: 1, shards: [1, 3] as const,
+  rates: { companion: 0.1, item: 0.35, shards: 0.35, gold: 0.2 },
+  itemGrades: [0.75, 0.2, 0.05, 0],
+}
+
+/** 아이템 효과는 등급마다 bonus만큼. 샷건은 pellets발을 퍼뜨리고 range까지만 닿는다 */
+export const ITEM = {
+  mergeCount: 3,
+  bonus: [0.05, 0.1, 0.2, 0.4] as const,
+  spread: { pellets: 5, extraPellets: 2, power: 0.3, range: 290, angle: 0.13 },
+}
 
 /** 강아지 능력치. perLevel은 공격력과 방어선은 배수, 공격 속도와 치명타는 더하는 값 */
 export const DOG = {

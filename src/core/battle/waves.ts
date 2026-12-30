@@ -30,6 +30,7 @@ export function spawnEnemy(
     age: 0,
     attackIn: COMBAT.enemyAttackEvery,
     statuses: [],
+    lastHitBy: null,
   }
   b.enemies.push(enemy)
   return enemy

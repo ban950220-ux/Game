@@ -3,11 +3,13 @@ import { unlockedSkills, UNITS } from '../data/companions'
 import type { BuffKind } from '../data/missions'
 import type { BattleInput, StagePlan, UnitStats } from './battle/types'
 import { buyIdle, idleAmount, stageReward, upgrade, upgradeAll, type IdleSpan, type UpgradeTarget } from './economy'
+import { equip, equipBest, equipBonus, mergeAll } from './items'
 import {
   activeBuffs, addMission, checkMission, dayEnd, dayKey, removeMission, undoMission, type MissionDay,
 } from './missions'
 import { createRng } from './rng'
 import { bossShards } from './stage'
+import { exchangeExtra, starUp, starUpAll } from './stars'
 import type { GameState, Settings } from './state'
 import { companionAttack, dogStat } from './stats'
 import { ownedCompanions, setTeam } from './team'
@@ -26,6 +28,9 @@ export type Action =
   | { type: 'set-team'; team: CompanionId[] }
   | { type: 'collect-idle'; at: Moment }
   | { type: 'buy-idle' }
+  | { type: 'star-up' | 'exchange-extra' | 'set-target'; id: CompanionId }
+  | { type: 'equip'; uid: string }
+  | { type: 'merge-all' | 'equip-best' }
   | { type: 'check-mission' | 'undo-mission'; id: string; day: MissionDay; at: Moment }
   | { type: 'add-mission'; name: string; rule: string; buff: BuffKind }
   | { type: 'remove-mission'; id: string }
@@ -55,6 +60,18 @@ export function reduce(s: GameState, a: Action): GameState {
       return removeMission(s, a.id)
     case 'set':
       return { ...s, settings: { ...s.settings, ...a.settings } }
+    case 'star-up':
+      return starUp(s, a.id)
+    case 'exchange-extra':
+      return exchangeExtra(s, a.id)
+    case 'set-target':
+      return { ...s, pity: { ...s.pity, target: a.id } }
+    case 'equip':
+      return equip(s, a.uid)
+    case 'merge-all':
+      return mergeAll(s)
+    case 'equip-best':
+      return equipBest(s)
     case 'battle-end':
       return endBattle(s, a)
   }
@@ -66,7 +83,7 @@ function endBattle(s: GameState, { stage, wave, won }: Extract<Action, { type: '
     gold: s.gold + stageReward(stage, wave, won),
     bestStage: won ? Math.max(s.bestStage, stage) : s.bestStage,
   }
-  return s.settings.autoContinue ? upgradeAll(next) : next
+  return s.settings.autoContinue ? upgradeAll(equipBest(mergeAll(starUpAll(next)))) : next
 }
 
 /** 잡은 보스마다 가진 동료 중 한 명의 조각을 준다. */
@@ -87,7 +104,10 @@ function collectIdle(s: GameState, at: Moment): GameState {
 function idleSpan(s: GameState, { now, tz }: Moment): IdleSpan {
   const from = s.lastSeen
   const boosted = activeBuffs(s, dayKey(from, tz)).has('idleGold')
-  return { bestStage: s.bestStage, from, to: now, bonusUntil: boosted ? dayEnd(from, tz) : 0, bonus: BUFF.idleGold }
+  return {
+    bestStage: s.bestStage, from, to: now,
+    bonusUntil: boosted ? dayEnd(from, tz) : 0, bonus: BUFF.idleGold, always: equipBonus(s).idle,
+  }
 }
 
 /** 지금 받으면 들어올 방치 골드 */
@@ -95,11 +115,12 @@ export const pendingIdle = (s: GameState, at: Moment) => Math.floor(idleAmount(i
 
 export function buildBattleInput(s: GameState, plan: StagePlan, seed: number, { now, tz }: Moment): BattleInput {
   const buffs = activeBuffs(s, dayKey(now, tz))
+  const gear = equipBonus(s)
   const dog: UnitStats = {
     id: 'dog',
     element: null,
-    attack: dogStat('attack', s.dog.attack) * (buffs.has('dogAttack') ? 1 + BUFF.dogAttack : 1),
-    attacksPerSec: dogStat('speed', s.dog.speed),
+    attack: dogStat('attack', s.dog.attack) * (1 + gear.attack) * (buffs.has('dogAttack') ? 1 + BUFF.dogAttack : 1),
+    attacksPerSec: dogStat('speed', s.dog.speed) * (1 + gear.speed),
     critChance: dogStat('crit', s.dog.crit),
     level: s.dog.attack,
     star: 1,
@@ -115,7 +136,8 @@ export function buildBattleInput(s: GameState, plan: StagePlan, seed: number, { 
   })
   return {
     seed, plan, units: [dog, ...companions],
-    wallHp: dogStat('wall', s.dog.wall) * (buffs.has('wallHp') ? 1 + BUFF.wallHp : 1),
+    gun: gear.gun,
+    wallHp: dogStat('wall', s.dog.wall) * (1 + gear.wall) * (buffs.has('wallHp') ? 1 + BUFF.wallHp : 1),
     rerolls: REROLLS + (buffs.has('reroll') ? BUFF.reroll : 0),
   }
 }
