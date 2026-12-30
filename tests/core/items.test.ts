@@ -129,13 +129,18 @@ describe('간식 샷건', () => {
     expect(damage('single', 50)).toBeGreaterThan(0)
   })
 
-  test('총알은 닿는 거리에서 사라져, 뒤에 있는 먼 적은 맞지 않는다', () => {
-    const { b, e } = field('spread', 330)
-    e.x = 60
-    const far = spawnEnemy(b, { kind: 'blanket', element: 'fire', x: 210, y: 45 })
-    run(b, 0.9)
-    expect(b.shots.every((s) => s.y > 392 - 310)).toBe(true)
-    expect(far.hp).toBe(far.maxHp)
+  test('빗나간 총알은 닿는 거리에서 사라진다', () => {
+    const { b } = field('spread', 120)
+    let farthest = 0
+    let seen = 0
+    for (let i = 0; i < 40; i++) {
+      run(b, 0.04)
+      seen = Math.max(seen, b.shots.length)
+      for (const s of b.shots) farthest = Math.max(farthest, Math.hypot(s.x - 210, s.y - b.units[0]!.y))
+    }
+    expect(seen).toBe(5)
+    expect(farthest).toBeGreaterThan(200)
+    expect(farthest).toBeLessThanOrEqual(290)
   })
 
   test('멀리서 멈추는 알림 벌레에게도 닿는다', () => {
