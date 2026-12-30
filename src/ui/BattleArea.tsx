@@ -69,7 +69,8 @@ export function BattleArea({ bank, wide, menu, paused, onToggle, onMenu, childre
       if (el.width !== width || el.height !== height) Object.assign(el, { width, height })
       // 창이 막 열릴 때나 뒤에 숨어 있을 때는 크기가 0일 수 있다. 그때는 그리지 않는다
       if (width > 0 && height > 0) {
-        const scale = width / VIEW.width
+        // 크기를 반올림하면 가로와 세로 비율이 조금 어긋난다. 큰 쪽에 맞춰야 빈 줄이 남지 않는다
+        const scale = wide ? width / VIEW.width : Math.max(width / VIEW.width, height / VIEW.height)
         view.draw(ctx, session.battle, {
           scale, now: seconds, lead: paused ? 0 : session.lead, look: game.look,
           height: wide ? height / scale : VIEW.height,

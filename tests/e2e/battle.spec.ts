@@ -102,3 +102,28 @@ test('화면 크기가 잠깐 0이 되어도 멈추지 않고 이어서 한다',
   const before = await time()
   await expect.poll(time).toBeGreaterThan(before + 1)
 })
+
+for (const [width, height] of [[390, 664], [375, 667], [360, 640], [412, 732]] as const) {
+  test(`세로가 짧은 화면(${width}x${height})에서도 방이 빈틈없이 찬다`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    // 그림이 모자라면 캔버스 맨 아랫줄이 까맣게 남는다
+    const black = await page.locator('.stage canvas').evaluate((el: HTMLCanvasElement) => {
+      const { data } = el.getContext('2d')!.getImageData(0, el.height - 1, el.width, 1)
+      return Array.from({ length: el.width }, (_, x) => data[x * 4]! + data[x * 4 + 1]! + data[x * 4 + 2]!).filter((sum) => sum === 0).length
+    })
+    expect(black).toBe(0)
+    // 방 그림 양옆에도 마루 무늬가 이어진다. 출전 준비 창에 가리지 않는 아래쪽을 본다
+    const shot = (await battle(page).screenshot()).toString('base64')
+    const colors = await page.evaluate(async (src) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${src}`)).blob())
+      const stage = document.querySelector('.stage')!.getBoundingClientRect()
+      const ctx = new OffscreenCanvas(img.width, 1).getContext('2d')!
+      ctx.drawImage(img, 0, -Math.round(img.height * 0.78))
+      const strip = Math.floor(stage.left * devicePixelRatio) - 2
+      const { data } = ctx.getImageData(0, 0, strip, 1)
+      return new Set(Array.from({ length: strip }, (_, x) => data.slice(x * 4, x * 4 + 3).join())).size
+    }, shot)
+    expect(colors).toBeGreaterThan(1)
+  })
+}
