@@ -8,7 +8,7 @@
 
 ## 해보기
 
-[Node.js](https://nodejs.org) 22 이상이 필요합니다. 처음 한 번은 `npm install`을 실행합니다.
+[Node.js](https://nodejs.org) 22.12 이상이 필요합니다. 처음 한 번은 `npm install`을 실행합니다.
 
 | 명령 | 하는 일 |
 |---|---|
