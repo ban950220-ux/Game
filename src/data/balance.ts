@@ -129,6 +129,23 @@ export const DEMO = { stage: 8, attackLevel: 3, skillLevel: 10, wallHp: 200, rer
 /** 카드 자동 선택까지 기다리는 시간 */
 export const AUTO_PICK_AFTER = 2
 
+/** 링크 스킬. level은 두 동료가 갖춰야 하는 레벨 */
+export const LINK = {
+  level: 15,
+  /** 카드로 나올 가중치 */
+  weight: 2.5,
+  firebird: { cooldown: 7, power: 2, count: 5, status: { duration: 4, value: 0.5 } },
+  thunder: { cooldown: 6, power: 2.4, count: 6 },
+  icyClaw: { bonus: 1, freeze: 0.6 },
+  midnight: { cooldown: 11, power: 1.8, radius: 95, status: { duration: 3.5 } },
+  vine: { cooldown: 10, power: 2.4, radius: 95, status: { duration: 3.5 } },
+}
+
+/** 추천 팀을 고르는 점수. skillsPerSec는 스킬까지 더한 초당 공격 횟수를 어림한 값 */
+export const TEAM = { size: 4, perLink: 0.08, skillsPerSec: 1.5 }
+
+export const STAR = { max: 5, perStar: 0.2 }
+
 /** 강아지 능력치. perLevel은 공격력과 방어선은 배수, 공격 속도와 치명타는 더하는 값 */
 export const DOG = {
   attack: { base: UNIT.dog.attack, perLevel: UNIT.perLevel },

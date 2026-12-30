@@ -188,7 +188,9 @@ describe('자동 선택', () => {
 
 test('적을 늦추거나 멈추거나 밀어내는 스킬은 방어, 나머지 피해 스킬은 공격으로 나뉜다', () => {
   const defense = Object.values(SKILLS).filter((s) => s.tag === 'defense').map((s) => s.id).sort()
-  expect(defense).toEqual(['cat-40', 'mole-1', 'mole-25', 'mole-40', 'owl-1', 'owl-10', 'owl-25', 'owl-40'])
+  expect(defense).toEqual([
+    'cat-40', 'link-midnight', 'link-vine', 'mole-1', 'mole-25', 'mole-40', 'owl-1', 'owl-10', 'owl-25', 'owl-40',
+  ])
 })
 
 test('연습 팀으로 한 판을 하면 성향에 따라 배우는 능력이 달라진다', () => {

@@ -226,9 +226,9 @@ test('적이 없으면 스킬을 아껴 둔다', () => {
   expect(run(b, 0.1).some((e) => e.type === 'skill')).toBe(true)
 })
 
-test('스킬 28개와 속성 탄환이 모두 실제로 작동한다', () => {
+test('스킬 28개와 링크 5개가 모두 실제로 작동한다', () => {
   const ids = Object.keys(SKILLS).filter((id) => id !== 'dog-bullet')
-  expect(ids).toHaveLength(28)
+  expect(ids).toHaveLength(33)
   for (const id of ids) {
     if (SKILLS[id]!.effect.type === 'passive') continue
     const b = withSkill(id)

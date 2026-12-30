@@ -1,4 +1,4 @@
-import type { Element, UnitId } from '../types'
+import type { CompanionId, Element, UnitId } from '../types'
 import type { Rng } from '../rng'
 
 export type EnemyKind = 'blanket' | 'dust' | 'ramen' | 'bug'
@@ -31,7 +31,7 @@ export interface BattleInput {
   rerolls: number
 }
 
-export type StatusKind = 'slow' | 'freeze' | 'stun' | 'burn' | 'push'
+export type StatusKind = 'slow' | 'freeze' | 'stun' | 'sleep' | 'root' | 'burn' | 'push'
 
 /** 적에게 걸린 상태. burn은 초당 피해, slow는 줄어드는 속도 비율을 value에 담는다. */
 export interface ActiveStatus {
@@ -121,6 +121,8 @@ export interface CardOffer {
   desc: string
   owner: UnitId | null
   tag: 'attack' | 'defense'
+  /** 링크 카드의 두 동료 */
+  pair?: [CompanionId, CompanionId]
   /** 고르면 되는 단계 */
   rank: number
   /** 속성 탄환의 속성 */

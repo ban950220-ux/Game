@@ -1,8 +1,9 @@
-import { CARD } from '../../data/balance'
+import { CARD, LINK } from '../../data/balance'
 import { SKILLS } from '../../data/companions'
 import { ELEMENT_IDS, ELEMENTS } from '../../data/elements'
 import { elementMultiplier } from '../element'
 import type { Element } from '../types'
+import { activeLinks } from './links'
 import { gainSkill } from './skills'
 import type { Battle, BattleEvent, CardOffer, CardStyle } from './types'
 
@@ -55,10 +56,18 @@ export function offerCards(b: Battle, avoid: string[] = []): CardOffer[] {
 }
 
 function candidates(b: Battle): [CardOffer, number][] {
+  const links = activeLinks(b.units)
+    .filter(({ id }) => !b.skills.some((s) => s.id === id))
+    .map(({ id, name, desc, owner, tag, pair }): [CardOffer, number] =>
+      [{ kind: 'link', id, name, desc, owner, tag, pair, rank: 1 }, LINK.weight])
+  return [...links, ...unlocked(b)]
+}
+
+function unlocked(b: Battle): [CardOffer, number][] {
   return b.units.flatMap((unit) =>
     unit.skills.flatMap((id): [CardOffer, number][] => {
       const skill = SKILLS[id]!
-      const weight = CARD.weight[skill.unlockLevel]
+      const weight = CARD.weight[skill.unlockLevel ?? 1]
       if (skill.effect.type === 'bulletElement') return [[bulletOffer(b, unit.element), weight]]
       const rank = (b.skills.find((s) => s.id === id)?.rank ?? 0) + 1
       if (rank > CARD.maxRank) return []

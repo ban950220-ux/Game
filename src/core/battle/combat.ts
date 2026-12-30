@@ -14,7 +14,8 @@ export function damageEnemy(b: Battle, e: Enemy, amount: number, by: Source, eve
   if (e.hp <= 0) return
   const multiplier = elementMultiplier(by.element, e.element)
   const boss = e.role === 'normal' ? 1 : 1 + passiveTotal(b, 'bossDamage')
-  const damage = amount * multiplier * boss * (by.crit ? COMBAT.critMultiplier : 1)
+  const frozen = isFrozen(e) ? 1 + passiveTotal(b, 'frozenDamage') : 1
+  const damage = amount * multiplier * boss * frozen * (by.crit ? COMBAT.critMultiplier : 1)
   e.hp -= damage
   events.push({ type: 'hit', enemyId: e.id, unit: by.unit, damage, crit: by.crit, multiplier, x: e.x, y: e.y })
 }
@@ -65,11 +66,17 @@ export function updateStatuses(b: Battle, events: BattleEvent[]): void {
   }
 }
 
-/** 얼거나 기절하면 0, 느려지면 그만큼 줄어든 속도 비율. */
+const isFrozen = (e: Enemy) => e.statuses.some((s) => s.kind === 'freeze')
+
+/** 얼거나 기절하거나 잠들면 움직이지도 때리지도 못한다. */
+export const isDisabled = (e: Enemy) => e.statuses.some((s) => s.kind === 'freeze' || s.kind === 'stun' || s.kind === 'sleep')
+
+/** 움직이지 못하면 0, 느려지면 그만큼 줄어든 속도 비율. */
 export function speedFactor(e: Enemy): number {
+  if (isDisabled(e)) return 0
   let factor = 1
   for (const s of e.statuses) {
-    if (s.kind === 'freeze' || s.kind === 'stun') return 0
+    if (s.kind === 'root') return 0
     if (s.kind === 'slow') factor = Math.min(factor, 1 - s.value)
   }
   return factor

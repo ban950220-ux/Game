@@ -1,8 +1,8 @@
-import { COMBAT, FIELD, MAIN_BOSS, MID_BOSS, SKILL_TIMING, WAVE } from '../../data/balance'
+import { COMBAT, FIELD, LINK, MAIN_BOSS, MID_BOSS, SKILL_TIMING, WAVE } from '../../data/balance'
 import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
-import { damageEnemy, distance, inField, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
+import { applyStatus, damageEnemy, distance, inField, isDisabled, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
 import { updateSkills, updateZones } from './skills'
 import type { Battle, BattleEvent, BattleInput, UnitState } from './types'
 import { summonDust, updateWaves } from './waves'
@@ -82,10 +82,9 @@ function moveEnemies(b: Battle, events: BattleEvent[]): void {
     e.hp += maxHp - e.maxHp
     e.maxHp = maxHp
 
-    const factor = speedFactor(e)
-    if (factor === 0) continue
+    if (isDisabled(e)) continue
     const stopY = def.stopY ?? FIELD.wallY
-    e.y = Math.min(stopY, e.y + e.speed * factor * DT)
+    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * DT)
     if (e.y < stopY) continue
     e.attackIn -= DT
     if (e.attackIn > 0) continue
@@ -147,6 +146,9 @@ function moveShots(b: Battle, events: BattleEvent[]): void {
     if (target) {
       damageEnemy(b, target, s.damage, { unit: s.owner, element: s.element, crit: s.crit }, events)
       s.hitIds.push(target.id)
+      if (s.owner === 'cat' && passiveTotal(b, 'frozenDamage') > 0) {
+        applyStatus(b, target, { kind: 'freeze', duration: LINK.icyClaw.freeze }, b.units.find((u) => u.id === 'cat')!, 1)
+      }
       if (s.pierce-- <= 0) return false
     }
     return inField(s.x, s.y)

@@ -1,4 +1,4 @@
-import { DOG, UNIT } from '../data/balance'
+import { DOG, STAR, UNIT } from '../data/balance'
 import type { DogStat } from './state'
 import type { CompanionId } from './types'
 
@@ -9,8 +9,8 @@ export function dogStat(stat: DogStat, level: number): number {
   return Math.min(max, base + perLevel * (level - 1))
 }
 
-export function companionAttack(id: CompanionId, level: number): number {
-  return UNIT[id].attack * UNIT.perLevel ** (level - 1)
+export function companionAttack(id: CompanionId, level: number, star: number): number {
+  return UNIT[id].attack * UNIT.perLevel ** (level - 1) * (1 + STAR.perStar * (star - 1))
 }
 
 export type UpgradeTarget = { kind: 'dog'; stat: DogStat } | { kind: 'companion'; id: CompanionId }

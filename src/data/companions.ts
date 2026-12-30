@@ -1,9 +1,10 @@
 import type { StatusKind } from '../core/battle/types'
 import type { Element, UnitId } from '../core/types'
 import { SKILL as N } from './balance'
+import { LINKS } from './links'
 
 export type UnlockLevel = 1 | 10 | 25 | 40
-export type PassiveStat = 'extraShot' | 'pierce' | 'attackSpeed' | 'bossDamage'
+export type PassiveStat = 'extraShot' | 'pierce' | 'attackSpeed' | 'bossDamage' | 'frozenDamage'
 
 export type Effect =
   | {
@@ -21,15 +22,18 @@ export type Effect =
   | { type: 'passive'; stat: PassiveStat; value: number }
   | { type: 'bulletElement' }
 
-export interface SkillDef {
+export interface SkillBase {
   id: string
   owner: UnitId
-  unlockLevel: UnlockLevel
   name: string
   desc: string
   tag: 'attack' | 'defense'
   cooldown: number
   effect: Effect
+}
+
+export interface SkillDef extends SkillBase {
+  unlockLevel: UnlockLevel
 }
 
 export const UNITS: Record<UnitId, { name: string; element: Element | null }> = {
@@ -106,7 +110,10 @@ const LIST: SkillDef[] = [
   hit('cat', 40, '털 세우기', '주변 적을 기절시켜요', 'area', N.cat40, 'stun'),
 ]
 
-export const SKILLS: Record<string, SkillDef> = Object.fromEntries(LIST.map((s) => [s.id, s]))
+/** 카드로 얻는 모든 스킬. 링크 스킬에는 해금 레벨이 없다 */
+export const SKILLS: Record<string, SkillBase & { unlockLevel?: UnlockLevel }> = Object.fromEntries(
+  [...LIST, ...LINKS].map((s) => [s.id, s]),
+)
 
 export function unlockedSkills(owner: UnitId, level: number): string[] {
   return LIST.filter((s) => s.owner === owner && s.unlockLevel <= level).map((s) => s.id)

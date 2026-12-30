@@ -80,3 +80,10 @@ test('강아지는 공격력 단계로, 동료는 레벨로 스킬이 열린다'
 test('팀에 넣은 동료만 출전한다', () => {
   expect(input(at(0, { team: ['owl'] })).units.map((u) => u.id)).toEqual(['dog', 'owl'])
 })
+
+test('보스가 있는 스테이지를 이기면 가진 동료의 조각을 받고, 지면 받지 않는다', () => {
+  const shards = (s: GameState) => Object.values(s.companions).reduce((n, c) => n + c.shards, 0)
+  expect(shards(reduce(manual(at(3)), won(4)))).toBe(1)
+  expect(shards(reduce(manual(at(4)), won(5)))).toBe(6)
+  expect(shards(reduce(manual(at(4)), lost(5, 10)))).toBe(0)
+})
