@@ -46,8 +46,8 @@ export interface GameState {
   team: CompanionId[]
   items: Item[]
   equipped: Record<Slot, string | null>
-  /** 다음에 만들 아이템의 번호 */
-  nextItem: number
+  /** 다음에 만들 아이템이나 나만의 미션의 번호 */
+  nextId: number
   pity: { count: number; target: CompanionId }
   missions: MissionState
   /** 환영 택배를 뜯었는지 */
@@ -71,7 +71,7 @@ export function newGame(now: number, seed: number): GameState {
     team: ['owl', 'cat'],
     items: [{ uid: 'i1', kind: 'bone-pistol', grade: 0 }],
     equipped: { gun: 'i1', scarf: null, toy: null },
-    nextItem: 2,
+    nextId: 2,
     pity: { count: 0, target: 'chick' },
     missions: { custom: [], days: {} },
     welcomed: false,

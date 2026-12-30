@@ -1,7 +1,11 @@
-import { MAIN_BOSS, REROLLS, UNIT } from '../data/balance'
+import { BUFF, MAIN_BOSS, REROLLS, UNIT } from '../data/balance'
 import { unlockedSkills, UNITS } from '../data/companions'
+import type { BuffKind } from '../data/missions'
 import type { BattleInput, StagePlan, UnitStats } from './battle/types'
-import { idleAmount, stageReward, upgrade, upgradeAll, type IdleSpan, type UpgradeTarget } from './economy'
+import { buyIdle, idleAmount, stageReward, upgrade, upgradeAll, type IdleSpan, type UpgradeTarget } from './economy'
+import {
+  activeBuffs, addMission, checkMission, dayEnd, dayKey, removeMission, undoMission, type MissionDay,
+} from './missions'
 import { createRng } from './rng'
 import { bossShards } from './stage'
 import type { GameState, Settings } from './state'
@@ -21,6 +25,10 @@ export type Action =
   | { type: 'battle-end'; stage: number; wave: number; won: boolean }
   | { type: 'set-team'; team: CompanionId[] }
   | { type: 'collect-idle'; at: Moment }
+  | { type: 'buy-idle' }
+  | { type: 'check-mission' | 'undo-mission'; id: string; day: MissionDay; at: Moment }
+  | { type: 'add-mission'; name: string; rule: string; buff: BuffKind }
+  | { type: 'remove-mission'; id: string }
   | { type: 'set'; settings: Partial<Settings> }
 
 /** 게임 기록을 바꾸는 유일한 곳. */
@@ -33,7 +41,18 @@ export function reduce(s: GameState, a: Action): GameState {
     case 'set-team':
       return setTeam(s, a.team)
     case 'collect-idle':
-      return { ...s, gold: s.gold + idleAmount(idleSpan(s, a.at)), lastSeen: a.at.now }
+      return collectIdle(s, a.at)
+    case 'buy-idle':
+      return buyIdle(s)
+    // 청소 효과는 체크한 때부터 붙는다. 그 전까지의 방치 골드를 먼저 정산한다
+    case 'check-mission':
+      return checkMission(collectIdle(s, a.at), a.id, a.day, dayKey(a.at.now, a.at.tz))
+    case 'undo-mission':
+      return undoMission(collectIdle(s, a.at), a.id, a.day, dayKey(a.at.now, a.at.tz))
+    case 'add-mission':
+      return addMission(s, a)
+    case 'remove-mission':
+      return removeMission(s, a.id)
     case 'set':
       return { ...s, settings: { ...s.settings, ...a.settings } }
     case 'battle-end':
@@ -61,18 +80,25 @@ function giveBossShards(s: GameState, stage: number): GameState {
   return { ...s, companions, rng: rng.state }
 }
 
-function idleSpan(s: GameState, at: Moment): IdleSpan {
-  return { bestStage: s.bestStage, from: s.lastSeen, to: at.now, bonusUntil: 0, bonus: 0 }
+function collectIdle(s: GameState, at: Moment): GameState {
+  return { ...s, gold: s.gold + idleAmount(idleSpan(s, at)), lastSeen: at.now }
+}
+
+function idleSpan(s: GameState, { now, tz }: Moment): IdleSpan {
+  const from = s.lastSeen
+  const boosted = activeBuffs(s, dayKey(from, tz)).has('idleGold')
+  return { bestStage: s.bestStage, from, to: now, bonusUntil: boosted ? dayEnd(from, tz) : 0, bonus: BUFF.idleGold }
 }
 
 /** 지금 받으면 들어올 방치 골드 */
 export const pendingIdle = (s: GameState, at: Moment) => Math.floor(idleAmount(idleSpan(s, at)) + 1e-6)
 
-export function buildBattleInput(s: GameState, plan: StagePlan, seed: number, _at: Moment): BattleInput {
+export function buildBattleInput(s: GameState, plan: StagePlan, seed: number, { now, tz }: Moment): BattleInput {
+  const buffs = activeBuffs(s, dayKey(now, tz))
   const dog: UnitStats = {
     id: 'dog',
     element: null,
-    attack: dogStat('attack', s.dog.attack),
+    attack: dogStat('attack', s.dog.attack) * (buffs.has('dogAttack') ? 1 + BUFF.dogAttack : 1),
     attacksPerSec: dogStat('speed', s.dog.speed),
     critChance: dogStat('crit', s.dog.crit),
     level: s.dog.attack,
@@ -87,5 +113,9 @@ export function buildBattleInput(s: GameState, plan: StagePlan, seed: number, _a
       attack: companionAttack(id, level, star), skills: unlockedSkills(id, level),
     }
   })
-  return { seed, plan, units: [dog, ...companions], wallHp: dogStat('wall', s.dog.wall), rerolls: REROLLS }
+  return {
+    seed, plan, units: [dog, ...companions],
+    wallHp: dogStat('wall', s.dog.wall) * (buffs.has('wallHp') ? 1 + BUFF.wallHp : 1),
+    rerolls: REROLLS + (buffs.has('reroll') ? BUFF.reroll : 0),
+  }
 }

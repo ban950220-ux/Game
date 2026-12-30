@@ -2,13 +2,13 @@ import { expect, test } from 'vitest'
 import { gainSkill } from '../../../src/core/battle/skills'
 import type { Battle, BattleEvent, Enemy } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
-import type { UnitId } from '../../../src/core/types'
+
 import { SKILLS } from '../../../src/data/companions'
 import { emptyField, makeUnit, run } from '../../helpers'
 
 /** 기본 공격은 하지 않고 스킬만 쓰는 동료 한 명이 있는 전장. */
 function withSkill(id: string, ranks = 1, attack = 1): Battle {
-  const owner = id.split('-')[0] as UnitId
+  const { owner } = SKILLS[id]!
   const b = emptyField({ units: [makeUnit(owner, { attack, attacksPerSec: 0 })], wallHp: 1000 })
   for (let i = 0; i < ranks; i++) gainSkill(b, id)
   return b

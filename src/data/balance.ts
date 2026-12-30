@@ -158,9 +158,19 @@ export const DOG = {
 export const COST = { base: 20, growth: 1.11, speed: 1.5, crit: 1.5 }
 
 /** 방치 수입. 초당 골드는 통과한 스테이지마다 perStage배가 된다 */
-export const IDLE = { base: 1, perStage: 1.2, maxHours: 24 }
+/** buyGems개로 buyHours시간치를 바로 받을 수 있다 */
+export const IDLE = { base: 1, perStage: 1.2, maxHours: 24, buyGems: 100, buyHours: 4 }
 
 /** 이기면 방치 winMinutes분치, 지면 그 lossShare만큼에서 도달한 웨이브 비율로 받는다 */
 export const REWARD = { winMinutes: 20, lossShare: 0.5 }
 
 export const REROLLS = 2
+
+export const MISSION = {
+  gems: 100, fullBonus: 100, perDay: 4, sameLimit: 2,
+  /** 날짜가 바뀌는 시각 */
+  dayStartsAt: 4,
+  keepDays: 60,
+}
+/** 그날의 효과. reroll은 더해지는 횟수, 나머지는 늘어나는 비율 */
+export const BUFF = { dogAttack: 0.2, wallHp: 0.2, reroll: 1, idleGold: 0.2 }

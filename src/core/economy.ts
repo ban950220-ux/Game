@@ -31,6 +31,15 @@ export function idleAmount({ bestStage, from, to, bonusUntil, bonus, always = 0 
 
 export const idleGold = (span: IdleSpan) => Math.floor(idleAmount(span) + 1e-6)
 
+/** 지금 스테이지에서 방치로 그 시간 동안 버는 골드 */
+export const goldForHours = (s: GameState, hours: number) => Math.floor(idleRate(s.bestStage) * hours * 3600)
+
+/** 보석으로 방치 수입을 바로 받는다. */
+export function buyIdle(s: GameState): GameState {
+  if (s.gems < IDLE.buyGems) return s
+  return { ...s, gems: s.gems - IDLE.buyGems, gold: s.gold + goldForHours(s, IDLE.buyHours) }
+}
+
 export function stageReward(stage: number, waveReached: number, won: boolean): number {
   const full = idleRate(stage) * REWARD.winMinutes * 60
   return Math.floor(won ? full : (full * REWARD.lossShare * waveReached) / WAVE.count)
