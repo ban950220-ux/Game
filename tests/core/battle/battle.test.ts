@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { createBattle } from '../../../src/core/battle/battle'
 import type { BattleInput } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
+import { ENEMY, ENEMY_HP } from '../../../src/data/balance'
 import { ENEMIES } from '../../../src/data/enemies'
 import { emptyField, HUGE, makeInput, makePlan, makeUnit, playToEnd, run } from '../../helpers'
 
@@ -156,9 +157,9 @@ test('스테이지와 웨이브가 오르면 적 체력이 는다', () => {
     b.wave = wave
     return spawnEnemy(b, { kind: 'dust', element: 'fire' }).maxHp
   }
-  expect(hpAt(1, 1)).toBeCloseTo(12)
-  expect(hpAt(2, 1)).toBeCloseTo(14.64)
-  expect(hpAt(1, 10)).toBeCloseTo(24.96)
+  expect(hpAt(1, 1)).toBeCloseTo(ENEMY_HP.base * ENEMY.dust.hp)
+  expect(hpAt(2, 1) / hpAt(1, 1)).toBeCloseTo(ENEMY_HP.perStage)
+  expect(hpAt(1, 10) / hpAt(1, 1)).toBeCloseTo(1 + 9 * ENEMY_HP.perWave)
 })
 
 test('강아지 혼자여도 판이 끝까지 진행된다', () => {

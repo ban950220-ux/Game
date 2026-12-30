@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { idleGold, idleRate, stageReward, upgrade, upgradeAll, upgradeCost, type UpgradeTarget } from '../../src/core/economy'
+import { COST, IDLE, REWARD, WAVE } from '../../src/data/balance'
 import { dogStat, isMaxLevel } from '../../src/core/stats'
 import { newGame, type GameState } from '../../src/core/state'
 
@@ -31,31 +32,38 @@ test('장비 효과는 끝나는 시각과 상관없이 항상 붙는다', () =>
 })
 
 test('스테이지가 오르면 방치 수입이 는다', () => {
-  expect(idleRate(6) / idleRate(5)).toBeCloseTo(1.2)
+  expect(idleRate(6) / idleRate(5)).toBeCloseTo(IDLE.perStage)
 })
 
-test('이기면 방치 20분치, 지면 도달한 웨이브만큼 받는다', () => {
-  expect(stageReward(4, 10, true)).toBe(Math.floor(idleRate(4) * 1200))
-  expect(stageReward(4, 5, false)).toBe(Math.floor((idleRate(4) * 1200 * 0.5 * 5) / 10))
+test('이기면 방치 몇 분치, 지면 도달한 웨이브만큼 받는다', () => {
+  const full = idleRate(4) * REWARD.winMinutes * 60
+  expect(stageReward(4, 10, true)).toBe(Math.floor(full))
+  expect(stageReward(4, 5, false)).toBe(Math.floor((full * REWARD.lossShare * 5) / WAVE.count))
   expect(stageReward(4, 10, false)).toBeLessThan(stageReward(4, 10, true))
 })
 
 test('강화 비용은 레벨마다 오르고, 공격 속도와 치명타는 1.5배 비싸다', () => {
-  expect(upgradeCost(ATTACK, 1)).toBe(20)
-  expect(upgradeCost(ATTACK, 11)).toBe(Math.round(20 * 1.11 ** 10))
-  expect(upgradeCost({ kind: 'dog', stat: 'speed' }, 1)).toBe(30)
-  expect(upgradeCost({ kind: 'companion', id: 'cat' }, 1)).toBe(20)
+  for (let level = 1; level < 300; level++) expect(upgradeCost(ATTACK, level + 1)).toBeGreaterThan(upgradeCost(ATTACK, level))
+  expect(upgradeCost({ kind: 'dog', stat: 'speed' }, 30) / upgradeCost(ATTACK, 30)).toBeCloseTo(1.5)
+  expect(upgradeCost({ kind: 'companion', id: 'cat' }, 30)).toBe(upgradeCost(ATTACK, 30))
+})
+
+test('초반 레벨은 할인하고, 제값이 된 뒤에는 일정한 비율로 오른다', () => {
+  const ratio = (level: number) => upgradeCost(ATTACK, level + 1) / upgradeCost(ATTACK, level)
+  expect(ratio(2)).toBeGreaterThan(ratio(COST.fullPriceAt))
+  expect(ratio(COST.fullPriceAt + 5)).toBeCloseTo(COST.growth, 3)
+  expect(ratio(COST.steadyFrom + 5)).toBeCloseTo(COST.steadyGrowth, 3)
 })
 
 test('강화하면 골드가 줄고 레벨이 오른다', () => {
-  const s = upgrade(state({ gold: 25 }), ATTACK)
+  const s = upgrade(state({ gold: upgradeCost(ATTACK, 1) + 5 }), ATTACK)
   expect(s.gold).toBe(5)
   expect(s.dog.attack).toBe(2)
   expect(dogStat('attack', 2)).toBeCloseTo(dogStat('attack', 1) * 1.1)
 })
 
 test('골드가 모자라거나 없는 동료면 아무것도 바뀌지 않는다', () => {
-  const poor = state({ gold: 19 })
+  const poor = state({ gold: upgradeCost(ATTACK, 1) - 1 })
   expect(upgrade(poor, ATTACK)).toBe(poor)
   const rich = state({ gold: 1e6 })
   expect(upgrade(rich, { kind: 'companion', id: 'mole' })).toBe(rich)
@@ -80,7 +88,7 @@ test('모두 강화는 골드를 넘겨 쓰지 않고, 더 살 수 있는 것이
 })
 
 test('모두 강화는 싼 것부터 골고루 올리고, 쉬는 동료는 올리지 않는다', () => {
-  const base = state({ gold: 5000, team: ['cat'] })
+  const base = state({ gold: 500_000, team: ['cat'] })
   const s = upgradeAll(base)
   expect(Math.abs(s.dog.attack - s.companions.cat!.level)).toBeLessThanOrEqual(1)
   expect(s.dog.attack).toBeGreaterThan(s.dog.speed)

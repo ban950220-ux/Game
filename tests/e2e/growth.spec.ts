@@ -1,4 +1,5 @@
 import { goldForHours, idleGold } from '../../src/core/economy'
+import { IDLE } from '../../src/data/balance'
 import { newGame } from '../../src/core/state'
 import { expect, KEY, open, readSave, setHidden, test } from './helpers'
 
@@ -130,12 +131,12 @@ test('다른 창에서 열면 먼저 연 창은 멈추고 알려 준다', async 
   await expect(other.getByTestId('battle')).toBeVisible()
 })
 
-test('보석으로 방치 4시간치를 받는다', async ({ page }) => {
+test('보석으로 방치 몇 시간치를 바로 받는다', async ({ page }) => {
   await open(page, { gems: 150, bestStage: 3 })
   await page.getByRole('navigation').getByRole('button', { name: '뽑기' }).click()
-  await page.getByRole('button', { name: /4시간치/ }).click()
+  await page.getByRole('button', { name: /방치 \d+시간치 받기/ }).click()
   const save = await readSave(page)
   expect(save.gems).toBe(50)
-  expect(save.gold).toBeGreaterThanOrEqual(goldForHours(save, 4))
-  await expect(page.getByRole('button', { name: /4시간치/ })).toBeDisabled()
+  expect(save.gold).toBeGreaterThanOrEqual(goldForHours(save, IDLE.buyHours))
+  await expect(page.getByRole('button', { name: /방치 \d+시간치 받기/ })).toBeDisabled()
 })

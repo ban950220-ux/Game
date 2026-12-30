@@ -54,12 +54,12 @@ export const WAVE = {
   lastDustShare: 0.5,
 }
 
-export const ENEMY_HP = { base: 20, perStage: 1.22, perWave: 0.12 }
+export const ENEMY_HP = { base: 56, perStage: 1.22, perWave: 0.12 }
 export const ENEMY_DAMAGE = { perStage: 1.2 }
 export const MID_BOSS = { hp: 12, damage: 4, speed: 0.7, size: 2, xp: 20 }
 /** 메인 보스. revive는 다시 일어날 때의 체력 비율, budget은 함께 나오는 적의 양 */
 export const MAIN_BOSS = {
-  every: 5, hp: 22, damage: 6, speed: 0.6, radius: 58, xp: 30, budget: 0.5,
+  every: 5, hp: 18, damage: 6, speed: 0.6, radius: 58, xp: 30, budget: 0.5,
   revive: 0.5, summonEvery: 6, summonCount: 3,
 }
 /** 보스가 있는 스테이지를 통과하면 받는 조각 */
@@ -103,7 +103,7 @@ export const SKILL = {
   owl40: { cooldown: 18, power: 1, status: { duration: 2.5 } },
   chick1: { cooldown: 3.5, power: 1.4, status: { duration: 4, value: 0.5 } },
   chick10: { cooldown: 6, power: 2.4, radius: 55 },
-  chick25: { cooldown: 8, power: 2.6, radius: 26, status: { duration: 3, value: 0.5 } },
+  chick25: { cooldown: 8, power: 3.4, radius: 26, status: { duration: 3, value: 0.5 } },
   chick40: { cooldown: 13, power: 6, radius: 110 },
   mole1: { cooldown: 4, power: 2, status: { duration: 0, value: 45 } },
   mole10: { cooldown: 7, power: 5.5 },
@@ -146,7 +146,7 @@ export const LINK = {
 export const TEAM = { size: 4, perLink: 0.08, skillsPerSec: 1.5 }
 
 /** 성마다 처음 공격력의 perStar만큼 오른다. 5성에서 남는 같은 동료는 방치 extraHours시간치 골드가 된다 */
-export const STAR = { max: 5, perStar: 0.2, shardsPerCopy: 10, extraHours: 4 }
+export const STAR = { max: 5, perStar: 0.2, shardsPerCopy: 10, extraHours: 2 }
 
 /** 특수 스킬. 값이 둘이면 [3성, 5성] */
 export const SPECIAL = {
@@ -161,7 +161,7 @@ export const SPECIAL = {
 
 /** 뽑기. rates와 itemGrades(일반, 희귀, 영웅, 전설)는 화면에 그대로 공개한다 */
 export const GACHA = {
-  price: 50, pity: 50, welcomeCount: 10, goldHours: 1, shards: [1, 3] as const,
+  price: 50, pity: 50, welcomeCount: 10, goldHours: 12, shards: [1, 3] as const,
   rates: { companion: 0.1, item: 0.35, shards: 0.35, gold: 0.2 },
   itemGrades: [0.75, 0.2, 0.05, 0],
 }
@@ -178,18 +178,20 @@ export const DOG = {
   attack: { base: UNIT.dog.attack, perLevel: UNIT.perLevel },
   speed: { base: UNIT.dog.attacksPerSec, perLevel: 0.05, max: 4 },
   crit: { base: UNIT.dog.critChance, perLevel: 0.01, max: 0.5 },
-  wall: { base: 200, perLevel: 1.1 },
+  wall: { base: 85, perLevel: 1.1 },
 }
 
-/** 강화 비용. 레벨마다 growth배가 된다 */
-export const COST = { base: 20, growth: 1.11, speed: 1.5, crit: 1.5 }
+/** 강화 비용. 레벨마다 growth배가 되고, steadyFrom 레벨부터는 steadyGrowth배가 된다. fullPriceAt 레벨 전에는 낮을수록 더 싸다 */
+export const COST = { base: 1800, fullPriceAt: 18, growth: 1.109, steadyFrom: 80, steadyGrowth: 1.103, speed: 1.5, crit: 1.5 }
 
-/** 방치 수입. 초당 골드는 통과한 스테이지마다 perStage배가 된다 */
-/** buyGems개로 buyHours시간치를 바로 받을 수 있다 */
-export const IDLE = { base: 1, perStage: 1.2, maxHours: 24, buyGems: 100, buyHours: 4 }
+/**
+ * 방치 수입. 초당 골드는 통과한 스테이지마다 perStage배가 된다.
+ * buyGems개로 buyHours시간치를 바로 받을 수 있다.
+ */
+export const IDLE = { base: 0.15, perStage: 1.22, maxHours: 24, buyGems: 100, buyHours: 6 }
 
 /** 이기면 방치 winMinutes분치, 지면 그 lossShare만큼에서 도달한 웨이브 비율로 받는다 */
-export const REWARD = { winMinutes: 20, lossShare: 0.5 }
+export const REWARD = { winMinutes: 30, lossShare: 0.6 }
 
 export const REROLLS = 2
 

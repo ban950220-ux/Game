@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { GACHA } from '../../src/data/balance'
 import { idleRate } from '../../src/core/economy'
 import { openWelcome, pullGacha, type Pull } from '../../src/core/gacha'
 import { newCompanion, newGame, type GameState } from '../../src/core/state'
@@ -76,13 +77,13 @@ test('나온 것이 그대로 기록에 쌓인다', () => {
   expect(shards).toBe(sum('shards', (p) => p.amount))
 })
 
-test('골드 묶음은 방치 1시간치, 조각은 가진 동료의 것 1~3개다', () => {
+test('골드 묶음은 방치 몇 시간치, 조각은 가진 동료의 것 1~3개다', () => {
   const pulls = pullMany(2000, game({ bestStage: 5 })).pulls
   for (const p of pullMany(300, game({ bestStage: 5, companions: { owl: newCompanion() }, team: ['owl'] })).pulls.slice(0, 5)) {
     if (p.type === 'shards') expect(p.id).toBe('owl')
   }
   for (const p of pulls) {
-    if (p.type === 'gold') expect(p.amount).toBe(Math.floor(idleRate(5) * 3600))
+    if (p.type === 'gold') expect(p.amount).toBe(Math.floor(idleRate(5) * 3600 * GACHA.goldHours))
     if (p.type === 'shards') expect([1, 2, 3]).toContain(p.amount)
   }
 })

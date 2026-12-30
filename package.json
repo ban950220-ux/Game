@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "check": "tsc --noEmit",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "balance": "node tools/balance.mjs"
   },
   "dependencies": {
     "@fontsource/jua": "^6.0.1",

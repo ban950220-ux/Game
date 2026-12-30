@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { IDLE } from '../../src/data/balance'
 import { buyIdle, idleRate } from '../../src/core/economy'
 import { buildBattleInput, pendingIdle, reduce, type Moment } from '../../src/core/game'
 import { activeBuffs, checkMission, dayEnd, dayKey, undoMission } from '../../src/core/missions'
@@ -155,8 +156,8 @@ test('날짜 기록은 최근 60일만 남긴다', () => {
   expect(s.gems).toBe(8000)
 })
 
-test('보석 100개로 방치 4시간치를 받고, 모자라면 그대로다', () => {
-  expect(buyIdle(game({ gems: 100 }))).toMatchObject({ gems: 0, gold: Math.floor(idleRate(1) * 14400) })
+test('보석 100개로 방치 몇 시간치를 받고, 모자라면 그대로다', () => {
+  expect(buyIdle(game({ gems: 100 }))).toMatchObject({ gems: 0, gold: Math.floor(idleRate(1) * 3600 * IDLE.buyHours) })
   const poor = game({ gems: 99 })
   expect(buyIdle(poor)).toBe(poor)
 })

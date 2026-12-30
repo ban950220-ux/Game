@@ -49,7 +49,10 @@ export function stageReward(stage: number, waveReached: number, won: boolean): n
 
 export function upgradeCost(target: UpgradeTarget, level: number): number {
   const rate = target.kind === 'dog' && (target.stat === 'speed' || target.stat === 'crit') ? COST[target.stat] : 1
-  return Math.round(COST.base * COST.growth ** (level - 1) * rate)
+  const early = Math.min(level, COST.steadyFrom) - 1
+  const steady = Math.max(0, level - COST.steadyFrom)
+  const discount = Math.min(1, level / COST.fullPriceAt) ** 2
+  return Math.round(COST.base * COST.growth ** early * COST.steadyGrowth ** steady * rate * discount)
 }
 
 export function levelOf(s: GameState, target: UpgradeTarget): number | null {

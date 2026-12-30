@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { STAR } from '../../src/data/balance'
 import { goldForHours } from '../../src/core/economy'
 import { buildBattleInput, reduce } from '../../src/core/game'
 import { canStarUp, copiesNeeded, exchangeExtra, starUp } from '../../src/core/stars'
@@ -41,10 +42,10 @@ test('성이 오를 때마다 공격력이 처음의 20%씩 는다', () => {
   expect(attack(5) / attack(1)).toBeCloseTo(1.8)
 })
 
-test('5성에서 남는 같은 동료와 조각은 1명에 방치 4시간치 골드로 바뀐다', () => {
+test('5성에서 남는 같은 동료와 조각은 1명에 방치 몇 시간치 골드로 바뀐다', () => {
   const s = exchangeExtra(cat({ star: 5, copies: 2, shards: 13 }), 'cat')
   expect(s.companions.cat).toMatchObject({ copies: 0, shards: 3 })
-  expect(s.gold).toBe(goldForHours(s, 4) * 3)
+  expect(s.gold).toBe(goldForHours(s, STAR.extraHours) * 3)
   const four = cat({ star: 4, copies: 2 })
   expect(exchangeExtra(four, 'cat')).toBe(four)
 })

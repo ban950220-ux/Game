@@ -29,7 +29,7 @@ test('지면 골드만 받는다', () => {
 })
 
 test('연속 도전을 켜면 판이 끝날 때 골드로 자동 강화한다', () => {
-  const s = reduce(at(10), lost(11, 9))
+  const s = reduce(at(30), lost(31, 9))
   expect(s.dog.attack).toBeGreaterThan(1)
   expect(s.gold).toBeLessThan(upgradeCost({ kind: 'dog', stat: 'attack' }, s.dog.attack))
 })
@@ -47,7 +47,7 @@ test('방치 골드는 받은 시각까지만 계산하고 두 번 주지 않는
 test('조금씩 자주 받아도 한꺼번에 받은 것과 같다', () => {
   let s = at(0)
   for (let t = 100; t <= 60_000; t += 100) s = reduce(s, { type: 'collect-idle', at: { now: t, tz: 0 } })
-  expect(s.gold).toBeCloseTo(60)
+  expect(s.gold).toBeCloseTo(idleRate(0) * 60)
 })
 
 test('시계가 뒤로 가도 골드가 줄지 않고, 그 시각부터 다시 쌓인다', () => {
@@ -66,7 +66,7 @@ test('강화한 만큼 전투 능력치가 오른다', () => {
   expect(unit(s, 'dog').attack).toBeCloseTo(unit(at(0), 'dog').attack * 1.1 ** 9)
   expect(unit(s, 'dog').attacksPerSec).toBeGreaterThan(unit(at(0), 'dog').attacksPerSec)
   expect(unit(s, 'dog').critChance).toBeCloseTo(0.09)
-  expect(input(s).wallHp).toBeCloseTo(220)
+  expect(input(s).wallHp).toBeCloseTo(input(at(0)).wallHp * 1.1)
 })
 
 test('강아지는 공격력 단계로, 동료는 레벨로 스킬이 열린다', () => {
