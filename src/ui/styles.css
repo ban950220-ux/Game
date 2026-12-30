@@ -79,12 +79,13 @@ img { object-fit: contain; }
 .wall i { background: var(--red); }
 .xp { width: 32%; }
 .xp i { background: #c98a16; }
-.learned { display: flex; flex-wrap: wrap; gap: 5px; }
-.learned li { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 2px; border-radius: 15px; background: rgb(255 250 240 / .92); font-size: 14px; }
-.learned img { width: 28px; height: 27px; }
-.rank { display: flex; gap: 2px; }
+.learned { display: flex; flex-wrap: wrap; gap: 4px; }
+.learned li { display: grid; justify-items: center; align-content: center; width: 33px; height: 40px; border-radius: 10px; border: 2px solid var(--ink); background: #fff; }
+.learned .max { background: #ffe99f; }
+.learned img { width: 27px; height: 25px; }
+.rank { display: flex; gap: 1px; }
 .rank i { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--ink); }
-.rank i.on { background: var(--yellow); }
+.rank i.on { background: var(--red); }
 
 /* 출전 준비와 결과 */
 .stage-card { padding: 9px 12px 11px; background: #fff; border: var(--line); border-radius: 18px; }

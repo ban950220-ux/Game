@@ -4,7 +4,7 @@
 
 혼자, 또는 가까운 사람들과 즐기려고 만드는 비영리 게임입니다.
 
-![지금 해볼 수 있는 전투 화면](docs/images/stage1.png)
+![팀 고르기, 동료 자세히, 메인 보스 화면](docs/images/stage3.png)
 
 ## 해보기
 
@@ -20,7 +20,6 @@
 주소 뒤에 `?seed=1`을 붙이면 같은 판을 다시 하고, `?speed=20`을 붙이면 빨리 감습니다.
 
 ## 문서
-
 
 - [기획서](docs/superpowers/specs/2026-12-29-guard-dog-design.md)
 - [1차 버전 개발 계획](docs/superpowers/plans/2026-12-29-guard-dog-v1.md)

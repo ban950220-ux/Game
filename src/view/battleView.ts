@@ -36,14 +36,15 @@ interface Layout {
   toY(y: number): number
 }
 
-/** 위쪽 막대들에 적이 가리지 않게 전장을 이 아래에서 시작한다 */
-const HUD_BOTTOM = 98
 function layoutFor(height: number): Layout {
+  const wide = height > 560
+  // 위쪽 막대에 적이 가리지 않게 전장을 이 아래에서 시작한다. 크게 볼 때는 배운 능력 한 줄이 더 있다
+  const top = wide ? 152 : 98
   const cushionTop = height - 58
   const wall = cushionTop - 119
-  const tilt = (wall - HUD_BOTTOM) / FIELD.wallY
+  const tilt = (wall - top) / FIELD.wallY
   return {
-    height, cushionTop, foot: cushionTop + 14, tilt, flat: Math.min(0.85, tilt), enemyScale: height > 560 ? 1.2 : 1,
+    height, cushionTop, foot: cushionTop + 14, tilt, flat: Math.min(0.85, tilt), enemyScale: wide ? 1.2 : 1,
     toY: (y) => wall - (FIELD.wallY - y) * tilt,
   }
 }

@@ -145,19 +145,18 @@ function Meter({ class: name, value, testId, children }: {
   )
 }
 
-/** 이번 판에 배운 능력. 크게 볼 때만 보인다 */
+/** 이번 판에 배운 능력. 크게 볼 때만 보인다. 적을 가리지 않게 그림과 단계만 작게 늘어놓는다 */
 function Learned({ battle, dog }: { battle: Battle; dog: string }) {
   const element = battle.units.find((u) => u.id === 'dog')?.element
+  const order = battle.units.map((u) => u.id)
+  const skills = battle.skills.toSorted((a, b) => order.indexOf(a.owner) - order.indexOf(b.owner))
   return (
     <ul class="learned" aria-label="이번 판에 배운 능력">
-      {element && <li><img src={spriteUrl(dog)} alt="" /><span>속성 탄환</span><ElementIcon element={element} size={18} /></li>}
-      {battle.skills.map((s) => (
-        <li key={s.id}>
-          <img src={spriteUrl(s.owner === 'dog' ? dog : s.owner)} alt="" />
-          <span>{SKILLS[s.id]!.name}</span>
-          <span class="rank" role="img" aria-label={`${s.rank}단계`}>
-            {Array.from({ length: CARD.maxRank }, (_, i) => <i key={i} class={i < s.rank ? 'on' : ''} />)}
-          </span>
+      {element && <li><ElementIcon element={element} size={26} /></li>}
+      {skills.map((s) => (
+        <li key={s.id} class={s.rank === CARD.maxRank ? 'max' : ''}>
+          <img src={spriteUrl(s.owner === 'dog' ? dog : s.owner)} alt={`${SKILLS[s.id]!.name} ${s.rank}단계`} />
+          <span class="rank" aria-hidden="true">{Array.from({ length: CARD.maxRank }, (_, i) => <i key={i} class={i < s.rank ? 'on' : ''} />)}</span>
         </li>
       ))}
     </ul>
