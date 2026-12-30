@@ -1,11 +1,11 @@
-import { COMBAT, FIELD, MID_BOSS, SKILL_TIMING, WAVE } from '../../data/balance'
+import { COMBAT, FIELD, MAIN_BOSS, MID_BOSS, SKILL_TIMING, WAVE } from '../../data/balance'
 import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
 import { damageEnemy, distance, inField, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
 import { updateSkills, updateZones } from './skills'
 import type { Battle, BattleEvent, BattleInput, UnitState } from './types'
-import { updateWaves } from './waves'
+import { summonDust, updateWaves } from './waves'
 
 /** 전투는 항상 이 간격으로만 진행한다. */
 export const STEPS_PER_SEC = 30
@@ -51,6 +51,7 @@ export function step(b: Battle): BattleEvent[] {
   b.time += DT
   updateWaves(b, events)
   moveEnemies(b, events)
+  summonDust(b, DT)
   if (b.wallHp <= 0) {
     b.wallHp = 0
     b.status = 'lost'
@@ -156,7 +157,14 @@ function removeDead(b: Battle, events: BattleEvent[]): void {
   if (!b.enemies.some((e) => e.hp <= 0)) return
   b.enemies = b.enemies.filter((e) => {
     if (e.hp > 0) return true
-    b.xp += e.role === 'normal' ? ENEMIES[e.kind].xp : MID_BOSS.xp
+    if (e.boss === 'five-more-minutes' && !e.revived) {
+      e.revived = true
+      e.hp = e.maxHp * MAIN_BOSS.revive
+      e.statuses = []
+      events.push({ type: 'revive', enemyId: e.id, x: e.x, y: e.y })
+      return true
+    }
+    b.xp += e.role === 'normal' ? ENEMIES[e.kind].xp : e.role === 'midBoss' ? MID_BOSS.xp : MAIN_BOSS.xp
     events.push({ type: 'kill', enemyId: e.id, kind: e.kind, role: e.role, x: e.x, y: e.y })
     return false
   })

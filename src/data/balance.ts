@@ -57,6 +57,13 @@ export const WAVE = {
 export const ENEMY_HP = { base: 20, perStage: 1.22, perWave: 0.12 }
 export const ENEMY_DAMAGE = { perStage: 1.2 }
 export const MID_BOSS = { hp: 12, damage: 4, speed: 0.7, size: 2, xp: 20 }
+/** 메인 보스. revive는 다시 일어날 때의 체력 비율, budget은 함께 나오는 적의 양 */
+export const MAIN_BOSS = {
+  every: 5, hp: 22, damage: 6, speed: 0.6, radius: 58, xp: 30, budget: 0.5,
+  revive: 0.5, summonEvery: 6, summonCount: 3,
+}
+/** 보스가 있는 스테이지를 통과하면 받는 조각 */
+export const BOSS_SHARDS = { mid: 1, main: 5 }
 /** 보스는 얼리기, 기절, 느려짐, 밀치기를 이만큼만 받는다 */
 export const BOSS_CONTROL = 0.5
 

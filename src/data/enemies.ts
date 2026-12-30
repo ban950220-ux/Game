@@ -1,4 +1,4 @@
-import type { EnemyKind } from '../core/battle/types'
+import type { BossId, EnemyKind } from '../core/battle/types'
 import { ENEMY } from './balance'
 
 export interface EnemyDef {
@@ -23,6 +23,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   dust: { name: '먼지 뭉치', ...ENEMY.dust },
   ramen: { name: '야식 괴물', ...ENEMY.ramen },
   bug: { name: '알림 벌레', ...ENEMY.bug },
+}
+
+export const BOSSES: Record<BossId, { name: string; desc: string }> = {
+  'five-more-minutes': { name: '5분만 더', desc: '쓰러뜨려도 한 번 다시 일어나요' },
+  'warm-blanket-king': { name: '뜨끈한 이불 대왕', desc: '먼지 뭉치를 계속 불러요' },
 }
 
 export const ENEMY_KINDS = Object.keys(ENEMIES) as EnemyKind[]

@@ -1,36 +1,49 @@
-import { COMBAT, ENEMY_DAMAGE, ENEMY_HP, FIELD, MID_BOSS, WAVE } from '../../data/balance'
+import { COMBAT, ENEMY_DAMAGE, ENEMY_HP, FIELD, MAIN_BOSS, MID_BOSS, WAVE } from '../../data/balance'
 import { ENEMIES, ENEMY_KINDS } from '../../data/enemies'
 import type { Element } from '../types'
-import type { Battle, BattleEvent, Enemy, EnemyKind, EnemyRole, QueuedSpawn } from './types'
+import type { Battle, BattleEvent, BossId, Enemy, EnemyKind, EnemyRole, QueuedSpawn } from './types'
 
 export function spawnEnemy(
   b: Battle,
-  o: { kind: EnemyKind; element: Element; role?: EnemyRole; x?: number; y?: number },
+  o: { kind: EnemyKind; element: Element; role?: EnemyRole; boss?: BossId; x?: number; y?: number },
 ): Enemy {
   const def = ENEMIES[o.kind]
-  const boss = o.role === 'midBoss'
+  const boss = o.role === 'midBoss' ? MID_BOSS : o.role === 'mainBoss' ? MAIN_BOSS : null
   const stage = b.plan.stage - 1
   const hp =
-    ENEMY_HP.base * ENEMY_HP.perStage ** stage * (1 + ENEMY_HP.perWave * (b.wave - 1)) * (boss ? MID_BOSS.hp : def.hp)
+    ENEMY_HP.base * ENEMY_HP.perStage ** stage * (1 + ENEMY_HP.perWave * (b.wave - 1)) * (boss ?? def).hp
   const enemy: Enemy = {
     id: b.nextId++,
     kind: o.kind,
     role: o.role ?? 'normal',
+    boss: o.boss ?? null,
+    revived: false,
     element: o.element,
     x: o.x ?? FIELD.width / 2,
     y: o.y ?? FIELD.spawnY,
     hp,
     maxHp: hp,
     baseHp: hp,
-    speed: def.speed * (boss ? MID_BOSS.speed : 1),
-    damage: def.damage * COMBAT.enemyAttackEvery * ENEMY_DAMAGE.perStage ** stage * (boss ? MID_BOSS.damage : 1),
-    radius: def.radius * (boss ? MID_BOSS.size : 1),
+    speed: def.speed * (boss?.speed ?? 1),
+    damage: def.damage * COMBAT.enemyAttackEvery * ENEMY_DAMAGE.perStage ** stage * (boss?.damage ?? 1),
+    radius: o.role === 'mainBoss' ? MAIN_BOSS.radius : def.radius * (o.role === 'midBoss' ? MID_BOSS.size : 1),
     age: 0,
     attackIn: COMBAT.enemyAttackEvery,
     statuses: [],
   }
   b.enemies.push(enemy)
   return enemy
+}
+
+/** '뜨끈한 이불 대왕'은 살아 있는 동안 먼지 뭉치를 계속 부른다. */
+export function summonDust(b: Battle, dt: number): void {
+  for (const boss of b.enemies.filter((e) => e.boss === 'warm-blanket-king')) {
+    if (Math.floor(boss.age / MAIN_BOSS.summonEvery) === Math.floor((boss.age - dt) / MAIN_BOSS.summonEvery)) continue
+    for (let i = 0; i < MAIN_BOSS.summonCount; i++) {
+      const side = i - (MAIN_BOSS.summonCount - 1) / 2
+      spawnEnemy(b, { kind: 'dust', element: boss.element, x: clampX(boss.x + side * boss.radius), y: boss.y + boss.radius * 0.6 })
+    }
+  }
 }
 
 /** 때가 됐으면 다음 웨이브를 시작하고, 차례가 된 적을 내보낸다. */
@@ -50,7 +63,8 @@ export function updateWaves(b: Battle, events: BattleEvent[]): void {
     const next = b.queue.shift()!
     const enemy = spawnEnemy(b, next)
     events.push({
-      type: 'spawn', enemyId: enemy.id, kind: enemy.kind, role: enemy.role, element: enemy.element, wave: b.wave,
+      type: 'spawn', enemyId: enemy.id, kind: enemy.kind, role: enemy.role, boss: enemy.boss, element: enemy.element,
+      wave: b.wave,
     })
   }
 }
@@ -58,10 +72,12 @@ export function updateWaves(b: Battle, events: BattleEvent[]): void {
 function planWave(b: Battle): QueuedSpawn[] {
   const { rng, plan, wave } = b
   const isMidBoss = wave === WAVE.midBossWave
-  const isLast = wave === WAVE.count && !plan.mainBoss
+  const mainBoss = wave === WAVE.count ? plan.mainBoss : null
+  const isLast = wave === WAVE.count && !mainBoss
   let budget = WAVE.budget + WAVE.budgetPerWave * (wave - 1)
   if (isMidBoss) budget *= WAVE.midBossBudget
   if (isLast) budget *= WAVE.lastBudget
+  if (mainBoss) budget *= MAIN_BOSS.budget
 
   const groups: EnemyKind[] = []
   const add = (kind: EnemyKind) => {
@@ -88,6 +104,10 @@ function planWave(b: Battle): QueuedSpawn[] {
     }))
   })
   if (isMidBoss) spawns.push({ at: b.time, ...plan.midBoss, role: 'midBoss', x: FIELD.width / 2 })
+  if (mainBoss) {
+    const { id: boss, element } = mainBoss
+    spawns.push({ at: b.time, kind: 'blanket', element, role: 'mainBoss', boss, x: FIELD.width / 2 })
+  }
   return spawns
 }
 

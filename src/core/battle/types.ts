@@ -47,6 +47,10 @@ export interface Enemy {
   id: number
   kind: EnemyKind
   role: EnemyRole
+  /** 메인 보스일 때만 */
+  boss: BossId | null
+  /** '5분만 더'가 이미 다시 일어났는지 */
+  revived: boolean
   element: Element
   x: number
   y: number
@@ -132,6 +136,7 @@ export interface QueuedSpawn {
   kind: EnemyKind
   element: Element
   role: EnemyRole
+  boss?: BossId
   x: number
 }
 
@@ -166,10 +171,11 @@ export interface Battle {
 
 export type BattleEvent =
   | { type: 'wave'; wave: number }
-  | { type: 'spawn'; enemyId: number; kind: EnemyKind; role: EnemyRole; element: Element; wave: number }
+  | { type: 'spawn'; enemyId: number; kind: EnemyKind; role: EnemyRole; boss: BossId | null; element: Element; wave: number }
   | { type: 'shoot'; unit: UnitId }
   | { type: 'hit'; enemyId: number; unit: UnitId; damage: number; crit: boolean; multiplier: number; x: number; y: number }
   | { type: 'kill'; enemyId: number; kind: EnemyKind; role: EnemyRole; x: number; y: number }
+  | { type: 'revive'; enemyId: number; x: number; y: number }
   | { type: 'wall-hit'; enemyId: number; damage: number; x: number; y: number }
   | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[] }
   | { type: 'level-up'; level: number }
