@@ -1,0 +1,59 @@
+import { expect, test } from 'vitest'
+import { parseSave, serialize } from '../../src/core/save'
+import { newGame } from '../../src/core/state'
+
+const fresh = () => newGame(1000, 7)
+const load = (raw: string) => parseSave(raw, fresh())
+const without = (key: string) => {
+  const s = JSON.parse(serialize(fresh()))
+  delete s[key]
+  return JSON.stringify(s)
+}
+
+test('새 게임은 길고양이와 부엉이, 일반 뼈다귀 권총, 보석 0개로 시작한다', () => {
+  const s = fresh()
+  expect(Object.keys(s.companions).sort()).toEqual(['cat', 'owl'])
+  expect(s.team.toSorted()).toEqual(['cat', 'owl'])
+  expect(s.items).toHaveLength(1)
+  expect(s.items[0]).toMatchObject({ kind: 'bone-pistol', grade: 0 })
+  expect(s.equipped).toEqual({ gun: s.items[0]!.uid, scarf: null, toy: null })
+  expect(s.gems).toBe(0)
+  expect(s.welcomed).toBe(false)
+})
+
+test('저장했다가 불러오면 같다', () => {
+  const s = { ...fresh(), gold: 123.5, bestStage: 12 }
+  s.missions.days['2027-01-01'] = ['walk', 'read']
+  s.missions.custom.push({ id: 'custom-1', name: '물 마시기', rule: '한 잔', buff: 'reroll', custom: true })
+  expect(load(serialize(s))).toEqual({ ok: true, state: s })
+})
+
+test('깨진 저장은 broken이다', () => {
+  for (const raw of ['{', '', 'null', '[]', '{}', '"글자"', JSON.stringify({ ...fresh(), gold: '많이' }), JSON.stringify({ ...fresh(), team: 3 })]) {
+    expect(load(raw), raw).toEqual({ ok: false, reason: 'broken' })
+  }
+})
+
+test('더 새로운 버전의 저장은 건드리지 않는다', () => {
+  expect(load(JSON.stringify({ ...fresh(), version: 99 }))).toEqual({ ok: false, reason: 'newer-version' })
+})
+
+test('빠진 항목은 새 게임 값으로 채운다', () => {
+  for (const key of ['welcomed', 'pity', 'missions', 'settings', 'equipped']) {
+    expect(load(without(key)), key).toEqual({ ok: true, state: fresh() })
+  }
+  const partial = { ...fresh(), settings: { speed: 2 } }
+  expect(load(JSON.stringify(partial))).toEqual({ ok: true, state: { ...fresh(), settings: { ...fresh().settings, speed: 2 } } })
+})
+
+test('없는 동료나 없는 아이템을 가리키면 빼고 불러온다', () => {
+  const s = fresh()
+  const odd = { ...s, team: ['cat', 'mole', 'dragon'], equipped: { ...s.equipped, scarf: 'gone' } }
+  const loaded = load(JSON.stringify(odd))
+  expect(loaded).toMatchObject({ ok: true, state: { team: ['cat'], equipped: { scarf: null } } })
+})
+
+test('숫자가 망가진 상태는 저장하지 않는다', () => {
+  expect(() => serialize({ ...fresh(), gold: NaN })).toThrow()
+  expect(() => serialize({ ...fresh(), gold: Infinity })).toThrow()
+})

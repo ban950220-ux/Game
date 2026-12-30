@@ -1,0 +1,82 @@
+import type { ItemKind, Grade, Slot } from '../data/items'
+import type { MissionDef } from '../data/missions'
+import type { CardStyle } from './battle/types'
+import type { CompanionId } from './types'
+
+export type DogStat = 'attack' | 'speed' | 'crit' | 'wall'
+
+export interface CompanionState {
+  level: number
+  star: number
+  /** 성을 올릴 때 쓰는 같은 동료의 수 */
+  copies: number
+  shards: number
+}
+
+export interface Item {
+  uid: string
+  kind: ItemKind
+  grade: Grade
+}
+
+export interface MissionState {
+  custom: MissionDef[]
+  /** 'YYYY-MM-DD' → 그날 채운 미션 id */
+  days: Record<string, string[]>
+}
+
+export interface Settings {
+  speed: 1 | 2
+  autoCard: boolean
+  cardStyle: CardStyle
+  autoContinue: boolean
+  autoTeam: boolean
+  sound: boolean
+}
+
+/** 저장되는 게임 기록 전부 */
+export interface GameState {
+  version: 1
+  gold: number
+  gems: number
+  /** 통과한 가장 높은 스테이지. 하나도 못 깼으면 0 */
+  bestStage: number
+  dog: Record<DogStat, number>
+  companions: Partial<Record<CompanionId, CompanionState>>
+  team: CompanionId[]
+  items: Item[]
+  equipped: Record<Slot, string | null>
+  /** 다음에 만들 아이템의 번호 */
+  nextItem: number
+  pity: { count: number; target: CompanionId }
+  missions: MissionState
+  /** 환영 택배를 뜯었는지 */
+  welcomed: boolean
+  settings: Settings
+  /** 방치 골드를 어디까지 계산했는지 (밀리초) */
+  lastSeen: number
+  rng: number
+}
+
+export const newCompanion = (): CompanionState => ({ level: 1, star: 1, copies: 0, shards: 0 })
+
+export function newGame(now: number, seed: number): GameState {
+  return {
+    version: 1,
+    gold: 0,
+    gems: 0,
+    bestStage: 0,
+    dog: { attack: 1, speed: 1, crit: 1, wall: 1 },
+    companions: { cat: newCompanion(), owl: newCompanion() },
+    team: ['owl', 'cat'],
+    items: [{ uid: 'i1', kind: 'bone-pistol', grade: 0 }],
+    equipped: { gun: 'i1', scarf: null, toy: null },
+    nextItem: 2,
+    pity: { count: 0, target: 'chick' },
+    missions: { custom: [], days: {} },
+    welcomed: false,
+    settings: { speed: 1, autoCard: true, cardStyle: 'balanced', autoContinue: true, autoTeam: true, sound: true },
+    lastSeen: now,
+    rng: seed >>> 0,
+  }
+}

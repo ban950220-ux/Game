@@ -121,3 +121,22 @@ export const DEMO = { stage: 8, attackLevel: 3, skillLevel: 10, wallHp: 200, rer
 
 /** 카드 자동 선택까지 기다리는 시간 */
 export const AUTO_PICK_AFTER = 2
+
+/** 강아지 능력치. perLevel은 공격력과 방어선은 배수, 공격 속도와 치명타는 더하는 값 */
+export const DOG = {
+  attack: { base: UNIT.dog.attack, perLevel: UNIT.perLevel },
+  speed: { base: UNIT.dog.attacksPerSec, perLevel: 0.05, max: 4 },
+  crit: { base: UNIT.dog.critChance, perLevel: 0.01, max: 0.5 },
+  wall: { base: 200, perLevel: 1.1 },
+}
+
+/** 강화 비용. 레벨마다 growth배가 된다 */
+export const COST = { base: 20, growth: 1.11, speed: 1.5, crit: 1.5 }
+
+/** 방치 수입. 초당 골드는 통과한 스테이지마다 perStage배가 된다 */
+export const IDLE = { base: 1, perStage: 1.2, maxHours: 24 }
+
+/** 이기면 방치 winMinutes분치, 지면 그 lossShare만큼에서 도달한 웨이브 비율로 받는다 */
+export const REWARD = { winMinutes: 20, lossShare: 0.5 }
+
+export const REROLLS = 2
