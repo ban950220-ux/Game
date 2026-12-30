@@ -1,8 +1,8 @@
 {
-  // 빌드한 파일만 올린다. 서버에서 도는 코드는 없고, 기록은 각자 기기에만 남는다
+  // 빌드한 파일을 서버 코드에 담아 올린다(tools/pack.mjs). 기록은 각자 기기에만 남고 서버는 아무것도 저장하지 않는다
   "name": "guard-dog",
+  "main": "dist-worker/index.js",
   "compatibility_date": "2026-12-30",
-  "assets": { "directory": "./dist" },
   "workers_dev": true,
   "preview_urls": false
 }
