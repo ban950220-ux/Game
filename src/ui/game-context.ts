@@ -1,0 +1,31 @@
+import { createContext } from 'preact'
+import { useContext } from 'preact/hooks'
+import type { Session } from '../app/session'
+import type { Store } from '../app/store'
+import type { Action, Moment } from '../core/game'
+import type { Pull } from '../core/gacha'
+import type { GameState } from '../core/state'
+import type { MissionDef } from '../data/missions'
+import type { DogLook } from '../view/sprites'
+
+export type MenuId = 'upgrade' | 'team' | 'mission' | 'gacha'
+
+export type Modal =
+  | { kind: 'settings' | 'odds' | 'target' | 'mission-form' }
+  | { kind: 'remove-mission'; mission: MissionDef }
+  | { kind: 'pulls'; pulls: Pull[]; title: string }
+
+export interface Game {
+  store: Store
+  state: GameState
+  session: Session
+  look: DogLook
+  at: Moment
+  dispatch(action: Action): void
+  show(modal: Modal | null): void
+  /** 전투 흐름이 바뀐 것을 화면에 알린다 */
+  refresh(): void
+}
+
+export const GameContext = createContext<Game>(null!)
+export const useGame = () => useContext(GameContext)

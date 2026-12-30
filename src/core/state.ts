@@ -32,6 +32,8 @@ export interface Settings {
   autoContinue: boolean
   autoTeam: boolean
   sound: boolean
+  /** 게임을 켜 둔 동안 화면이 꺼지지 않게 한다 */
+  keepAwake: boolean
 }
 
 /** 저장되는 게임 기록 전부 */
@@ -75,7 +77,7 @@ export function newGame(now: number, seed: number): GameState {
     pity: { count: 0, target: 'chick' },
     missions: { custom: [], days: {} },
     welcomed: false,
-    settings: { speed: 1, autoCard: true, cardStyle: 'balanced', autoContinue: true, autoTeam: true, sound: true },
+    settings: { speed: 1, autoCard: true, cardStyle: 'balanced', autoContinue: true, autoTeam: true, sound: true, keepAwake: true },
     lastSeen: now,
     rng: seed >>> 0,
   }

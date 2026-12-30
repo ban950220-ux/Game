@@ -2,31 +2,56 @@ import { speedFactor } from '../core/battle/combat'
 import type { Battle, BattleEvent, Enemy, Shot, UnitState } from '../core/battle/types'
 import type { Element, UnitId } from '../core/types'
 import { SKILLS } from '../data/companions'
+import { FIELD } from '../data/balance'
 import { ELEMENT_IDS, ELEMENTS } from '../data/elements'
+import { BOSSES } from '../data/enemies'
+import { SPECIALS } from '../data/specials'
 import { formatNumber } from '../ui/format'
 import { ELEMENT_ICONS } from './elementIcons'
-import { SPRITE_FOOT, type SpriteBank } from './sprites'
+import { dogSprite, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites'
 
 /** 전투 그림의 기준 크기. 실제 화면에는 비율대로 늘려 그린다. */
 export const VIEW = { width: 420, height: 460 }
 
 const INK = '#2c1d3a'
 const CREAM = '#fffaf0'
-const CUSHIONS = ['#f2b84b', '#a99be8', '#5fb7c4', '#ef7f92']
-const CUSHION_TOP = 402
-const UNIT_FOOT = 416
+/** [고른 메뉴의 색, 나머지 메뉴의 색] */
+const CUSHIONS = [['#f2b84b', '#d4a357'], ['#a99be8', '#9b8dd1'], ['#5fb7c4', '#62a3b5'], ['#ef7f92', '#d2778e']] as const
 /** 방어선 체력이 이 아래면 강아지가 걱정한다 */
 const WORRY_BELOW = 0.3
 const MAX_NUMBERS = 36
 const MERGE_NUMBERS_WITHIN = 0.14
 
-/** 전장을 비스듬히 내려다본 모습으로 옮긴다. */
-const TILT = 0.6
-const toView = (y: number) => 72 + y * TILT
+/** 화면 높이에 맞춘 배치. 크게 볼 때는 같은 전장을 위아래로 길게 편다. */
+interface Layout {
+  height: number
+  /** 쿠션 윗면과 캐릭터 발의 높이 */
+  cushionTop: number
+  foot: number
+  /** 전장의 세로 길이를 화면 길이로 바꾸는 비율 */
+  tilt: number
+  /** 원을 그릴 때의 눌린 정도 */
+  flat: number
+  enemyScale: number
+  toY(y: number): number
+}
+
+/** 위쪽 막대들에 적이 가리지 않게 전장을 이 아래에서 시작한다 */
+const HUD_BOTTOM = 98
+function layoutFor(height: number): Layout {
+  const cushionTop = height - 58
+  const wall = cushionTop - 119
+  const tilt = (wall - HUD_BOTTOM) / FIELD.wallY
+  return {
+    height, cushionTop, foot: cushionTop + 14, tilt, flat: Math.min(0.85, tilt), enemyScale: height > 560 ? 1.2 : 1,
+    toY: (y) => wall - (FIELD.wallY - y) * tilt,
+  }
+}
 
 const UNIT_SIZE: Record<UnitId, number> = { dog: 168, cat: 94, owl: 94, chick: 94, mole: 96, sparrow: 96, worm: 96 }
 /** 적 반지름의 몇 배로 그릴지 */
 const ENEMY_SIZE = { blanket: 3.8, dust: 3.2, ramen: 4.2, bug: 4.7 }
+const BOSS_SIZE = { 'five-more-minutes': 3.1, 'warm-blanket-king': 3.6 }
 
 type Fx =
   | { kind: 'number'; at: number; x: number; y: number; enemyId: number; damage: number; crit: boolean; multiplier: number }
@@ -38,8 +63,24 @@ type Fx =
 
 const LIFE: Record<Fx['kind'], number> = { number: 0.7, burst: 0.3, ring: 0.4, beam: 0.22, tint: 0.35, message: 0.45 }
 
+/** 한 장면을 그리는 데 필요한 것 */
+export interface Scene {
+  /** 기준 크기 1이 화면 몇 점인지 */
+  scale: number
+  /** 기준 크기로 잰 화면 높이. VIEW.height이거나, 크게 볼 때는 더 길다 */
+  height: number
+  now: number
+  /** 마지막 칸 뒤로 지난 시간(초). 총알을 그만큼 앞으로 그려 움직임을 부드럽게 한다 */
+  lead: number
+  /** 고른 메뉴의 순서. 크게 볼 때는 없다 */
+  menu: number | null
+  look: DogLook
+}
+
 /** 전투 상태를 캔버스에 그린다. 규칙에는 손대지 않고, 일어난 일을 받아 효과만 보탠다. */
 export class BattleView {
+  private at = layoutFor(VIEW.height)
+  private banner = { text: '', at: -9 }
   private fx: Fx[] = []
   private readonly hitAt = new Map<number, number>()
   private readonly biteAt = new Map<number, number>()
@@ -63,7 +104,7 @@ export class BattleView {
           break
         }
         case 'kill':
-          this.fx.push({ kind: 'burst', at: now, x: e.x, y: toView(e.y), color: CREAM, size: e.role === 'normal' ? 24 : 70 })
+          this.fx.push({ kind: 'burst', at: now, x: e.x, y: this.at.toY(e.y), color: CREAM, size: e.role === 'normal' ? 24 : 70 })
           this.hitAt.delete(e.enemyId)
           this.biteAt.delete(e.enemyId)
           break
@@ -74,11 +115,22 @@ export class BattleView {
           this.biteAt.set(e.enemyId, now)
           this.wallHitAt = now
           if (b.enemies.find((q) => q.id === e.enemyId)?.kind === 'bug') {
-            this.fx.push({ kind: 'message', at: now, x: e.x, y: toView(e.y) })
+            this.fx.push({ kind: 'message', at: now, x: e.x, y: this.at.toY(e.y) })
           }
           break
         case 'skill':
           this.showSkill(b, e, now)
+          break
+        case 'spawn':
+          if (e.role !== 'normal') this.banner = { text: e.boss ? `${BOSSES[e.boss].name} 등장!` : '중간 보스 등장!', at: now }
+          break
+        case 'revive':
+          this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#ffd84d', size: 90 })
+          this.banner = { text: '5분만 더...', at: now }
+          break
+        case 'special':
+          if (e.unit === 'chick') this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#f0603a', size: e.radius })
+          else this.callout.set(e.unit, { text: SPECIALS[e.unit].name, at: now })
           break
       }
     }
@@ -101,7 +153,7 @@ export class BattleView {
     // 이어지는 숫자가 겹치지 않게 번갈아 좌우로 벌린다
     this.numberSide = (this.numberSide + 1) % 3
     this.fx.push({
-      kind: 'number', at: now, x: e.x + (this.numberSide - 1) * 15, y: toView(e.y) - 14 - (this.numberSide % 2) * 9,
+      kind: 'number', at: now, x: e.x + (this.numberSide - 1) * 15, y: this.at.toY(e.y) - 14 - (this.numberSide % 2) * 9,
       enemyId: e.enemyId, damage: e.damage, crit: e.crit, multiplier: e.multiplier,
     })
   }
@@ -113,51 +165,68 @@ export class BattleView {
     this.callout.set(e.unit, { text: skill.name, at: now })
     const { effect } = skill
     if (effect.type !== 'damage') return
-    const from = { x: e.x, y: UNIT_FOOT - 60 }
+    const from = { x: e.x, y: this.at.foot - 60 }
     const first = e.targets[0]!
     if (effect.shape === 'area') {
-      this.fx.push({ kind: 'ring', at: now, x: first.x, y: toView(first.y), color, size: e.radius })
+      this.fx.push({ kind: 'ring', at: now, x: first.x, y: this.at.toY(first.y), color, size: e.radius })
     } else if (effect.shape === 'line') {
       const dx = first.x - e.x
-      const dy = toView(first.y) - from.y
+      const dy = this.at.toY(first.y) - from.y
       const reach = 480 / (Math.hypot(dx, dy) || 1)
       this.fx.push({ kind: 'beam', at: now, ...from, toX: from.x + dx * reach, toY: from.y + dy * reach, color, size: e.radius * 1.3 })
     } else if (effect.shape === 'all') {
       this.fx.push({ kind: 'tint', at: now, color })
     } else {
       for (const t of e.targets) {
-        this.fx.push({ kind: 'beam', at: now, ...from, toX: t.x, toY: toView(t.y), color, size: 7 })
+        this.fx.push({ kind: 'beam', at: now, ...from, toX: t.x, toY: this.at.toY(t.y), color, size: 7 })
       }
     }
     for (const t of e.targets.slice(0, 24)) {
-      this.fx.push({ kind: 'burst', at: now, x: t.x, y: toView(t.y), color, size: 20 })
+      this.fx.push({ kind: 'burst', at: now, x: t.x, y: this.at.toY(t.y), color, size: 20 })
     }
   }
 
-  /** lead는 마지막 칸 뒤로 지난 시간(초). 총알을 그만큼 앞으로 그려 움직임을 부드럽게 한다. */
-  draw(ctx: CanvasRenderingContext2D, b: Battle, scale: number, now: number, lead: number): void {
+  draw(ctx: CanvasRenderingContext2D, b: Battle, scene: Scene): void {
+    const { scale, now, lead } = scene
+    if (scene.height !== this.at.height) this.at = layoutFor(scene.height)
     this.fx = this.fx.filter((f) => now - f.at < LIFE[f.kind])
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     ctx.lineJoin = ctx.lineCap = 'round'
-    this.sprite(ctx, 'bedroom', 0, 0, VIEW.width, scale)
+    if (scene.height === VIEW.height) this.sprite(ctx, 'bedroom', 0, 0, VIEW.width, scale)
+    else ctx.drawImage(this.bank.get('bedroom-tall', VIEW.width * scale), 0, 0, VIEW.width, scene.height)
     this.drawZones(ctx, b)
     const tint = this.fx.findLast((f) => f.kind === 'tint')
     if (tint && !this.calm) {
       ctx.globalAlpha = 0.28 * (1 - (now - tint.at) / LIFE.tint)
       ctx.fillStyle = tint.color
-      ctx.fillRect(0, 0, VIEW.width, VIEW.height)
+      ctx.fillRect(0, 0, VIEW.width, scene.height)
       ctx.globalAlpha = 1
     }
     for (const e of [...b.enemies].sort((p, q) => p.y - q.y)) this.drawEnemy(ctx, e, scale, now)
     if (b.shield > 0) this.drawShield(ctx, b, now)
-    for (const u of b.units) if (u.id !== 'dog') this.drawUnit(ctx, b, u, scale, now)
+    for (const u of b.units) if (u.id !== 'dog') this.drawUnit(ctx, b, u, scene)
     const napping = b.status === 'lost'
-    if (!napping) this.drawDog(ctx, b, scale, now)
-    this.drawCushions(ctx, now)
-    if (napping) this.drawDog(ctx, b, scale, now)
-    for (const s of b.shots) drawShot(ctx, s, lead)
+    if (!napping) this.drawDog(ctx, b, scene)
+    this.drawCushions(ctx, now, scene.menu)
+    if (napping) this.drawDog(ctx, b, scene)
+    if (b.status === 'running' || b.status === 'choosing') for (const s of b.shots) drawShot(ctx, s, lead, this.at)
     for (const f of this.fx) this.drawFx(ctx, f, now)
     this.drawCallouts(ctx, b, now)
+    const shown = now - this.banner.at
+    if (shown < 1.6) {
+      ctx.globalAlpha = Math.min(1, (1.6 - shown) * 3)
+      label(ctx, this.banner.text, VIEW.width / 2, this.at.toY(150), 30 + Math.max(0, 0.2 - shown) * 40, '#fff3c4', 7)
+      ctx.globalAlpha = 1
+    }
+  }
+
+  /** 다른 판이 시작되면 지난 판의 효과를 지운다. */
+  reset(): void {
+    this.fx = []
+    this.hitAt.clear()
+    this.biteAt.clear()
+    this.callout.clear()
+    this.banner.at = -9
   }
 
   private sprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, width: number, scale: number, white = false) {
@@ -181,24 +250,26 @@ export class BattleView {
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, scale: number, now: number): void {
     const boss = e.role !== 'normal'
     const growth = 1 + (e.maxHp / e.baseHp - 1) * 0.5
-    const size = e.radius * ENEMY_SIZE[e.kind] * growth
+    const size = e.radius * (e.boss ? BOSS_SIZE[e.boss] : ENEMY_SIZE[e.kind]) * growth * this.at.enemyScale
     const still = speedFactor(e) === 0
     const phase = now * (e.kind === 'dust' ? 11 : 6) + e.id * 1.7
     const hop = still || this.calm ? 0 : e.kind === 'dust' ? Math.abs(Math.sin(phase)) * 5 : e.kind === 'bug' ? 6 + Math.sin(phase) * 4 : 0
     const bite = Math.max(0, 1 - (now - (this.biteAt.get(e.id) ?? -9)) / 0.18)
     const hit = !boss && now - (this.hitAt.get(e.id) ?? -9) < 0.07
-    const foot = toView(e.y) + e.radius * 0.95 - hop + bite * 10
-    this.standing(ctx, `${e.kind}-${e.element}`, e.x, foot, size, scale, {
+    const foot = this.at.toY(e.y) + e.radius * 0.95 - hop + bite * 10
+    this.standing(ctx, `${e.boss ?? e.kind}-${e.element}`, e.x, foot, size, scale, {
       squash: still || this.calm ? 1 : 1 + Math.sin(phase) * 0.035, white: hit,
     })
 
-    const top = toView(e.y) - e.radius * (e.kind === 'ramen' ? 2 : 1.35) * growth - hop
+    const tall = e.boss === 'warm-blanket-king' ? 1.9 : e.boss ? 1.6 : e.kind === 'ramen' ? 2 : 1.35
+    const top = this.at.toY(e.y) - e.radius * tall * growth * this.at.enemyScale - hop
     this.drawStatus(ctx, e, top, now)
     const width = boss ? 84 : Math.max(24, e.radius * 1.7)
     if (boss || e.hp < e.maxHp) {
       const h = boss ? 9 : 6
       bar(ctx, e.x - width / 2, top - h, width, h, e.hp / e.maxHp, boss ? '#ff9d3d' : '#e5484d')
     }
+    if (e.boss) label(ctx, BOSSES[e.boss].name, e.x, top - 14, 15, '#ffe0a8')
     this.drawElement(ctx, e.element, e.x - width / 2 - 2, top - (boss ? 4.5 : 3), boss ? 11 : 7.5)
   }
 
@@ -220,7 +291,7 @@ export class BattleView {
 
   private drawStatus(ctx: CanvasRenderingContext2D, e: Enemy, top: number, now: number): void {
     const has = (kind: string) => e.statuses.some((s) => s.kind === kind)
-    const y = toView(e.y)
+    const y = this.at.toY(e.y)
     if (has('freeze')) {
       ctx.fillStyle = 'rgba(178,232,255,.62)'
       ctx.strokeStyle = '#ffffff'
@@ -234,6 +305,32 @@ export class BattleView {
       ctx.lineWidth = 3
       ctx.beginPath()
       ctx.ellipse(e.x, y + e.radius * 0.9, e.radius * 1.2, e.radius * 0.42, 0, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    if (has('sleep')) {
+      for (let i = 0; i < 2; i++) {
+        const rise = this.calm ? i * 0.5 : (now * 0.7 + i * 0.5 + e.id * 0.3) % 1
+        ctx.globalAlpha = 1 - rise
+        label(ctx, 'z', e.x + e.radius * 0.6 + rise * 12, top + 8 - rise * 20, 13 + rise * 9, '#ffffff')
+        ctx.globalAlpha = 1
+      }
+    }
+    if (has('root')) {
+      ctx.strokeStyle = '#3f8f4a'
+      ctx.lineWidth = 4
+      for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(e.x + side * e.radius * 1.2, y + e.radius)
+        ctx.quadraticCurveTo(e.x + side * e.radius * 1.3, y - e.radius * 0.2, e.x - side * e.radius * 0.5, y + e.radius * 0.35)
+        ctx.stroke()
+      }
+    }
+    if (has('mark')) {
+      ctx.strokeStyle = '#ffe45c'
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.moveTo(e.x - e.radius, y + e.radius * 1.05)
+      ctx.lineTo(e.x + e.radius, y + e.radius * 0.98)
       ctx.stroke()
     }
     if (has('stun')) {
@@ -258,52 +355,54 @@ export class BattleView {
     }
   }
 
-  private drawDog(ctx: CanvasRenderingContext2D, b: Battle, scale: number, now: number): void {
-    for (const u of b.units) if (u.id === 'dog') this.drawUnit(ctx, b, u, scale, now)
+  private drawDog(ctx: CanvasRenderingContext2D, b: Battle, scene: Scene): void {
+    for (const u of b.units) if (u.id === 'dog') this.drawUnit(ctx, b, u, scene)
   }
 
-  private drawUnit(ctx: CanvasRenderingContext2D, b: Battle, u: UnitState, scale: number, now: number): void {
+  private drawUnit(ctx: CanvasRenderingContext2D, b: Battle, u: UnitState, { scale, now, look }: Scene): void {
     const kick = Math.max(0, 1 - (now - (this.shotAt.get(u.id) ?? -9)) / 0.16)
     const breathe = this.calm ? 1 : 1 + Math.sin(now * 3.2 + u.x) * 0.018
     const isDog = u.id === 'dog'
     const name = !isDog ? u.id
-      : b.status === 'won' ? 'dog-win'
-      : b.status === 'lost' ? 'dog-nap'
-      : b.wallHp < b.wallMaxHp * WORRY_BELOW ? 'dog-worry' : 'dog-idle'
-    const foot = name === 'dog-nap' ? CUSHION_TOP + 12 : UNIT_FOOT - (isDog ? 0 : 4) + kick * 3
+      : dogSprite(b.status === 'won' ? 'win' : b.status === 'lost' ? 'nap'
+        : b.wallHp < b.wallMaxHp * WORRY_BELOW ? 'worry' : 'idle', look)
+    const foot = name === 'dog-nap' ? this.at.cushionTop + 12 : this.at.foot - (isDog ? 0 : 4) + kick * 3
     this.standing(ctx, name, u.x, foot, UNIT_SIZE[u.id], scale, { squash: breathe - kick * 0.05, tilt: isDog ? -kick * 0.03 : 0 })
     if (isDog && kick > 0.35 && b.status !== 'won' && b.status !== 'lost') star(ctx, u.x + 66, foot - 82, 13, '#ffe45c')
-    if (u.element && b.status === 'running') this.drawElement(ctx, u.element, u.x - (isDog ? 52 : 28), CUSHION_TOP - 8, 9)
+    if (u.element && b.status === 'running') this.drawElement(ctx, u.element, u.x - (isDog ? 52 : 28), this.at.cushionTop - 8, 9)
   }
 
-  private drawCushions(ctx: CanvasRenderingContext2D, now: number): void {
+  private drawCushions(ctx: CanvasRenderingContext2D, now: number, menu: number | null): void {
     const shake = this.calm ? 0 : Math.max(0, 1 - (now - this.wallHitAt) / 0.2) * Math.sin(now * 90) * 2.5
-    CUSHIONS.forEach((color, i) => {
+    CUSHIONS.forEach(([bright, plain], i) => {
+      const on = menu === i
       const x = 3 + i * 104 + shake
+      const y = this.at.cushionTop - (on ? 8 : 0)
+      const h = on ? 62 : 54
       ctx.beginPath()
-      ctx.roundRect(x, CUSHION_TOP, 102, 54, 19)
-      ctx.fillStyle = color
+      ctx.roundRect(x, y, 102, h, 19)
+      ctx.fillStyle = on || menu === null ? bright : plain
       ctx.fill()
       ctx.save()
       ctx.clip()
       ctx.fillStyle = 'rgba(58,31,82,.2)'
       ctx.beginPath()
-      ctx.roundRect(x - 5, CUSHION_TOP - 7, 102, 54, 19)
-      ctx.rect(x + 110, CUSHION_TOP - 10, -130, 80)
+      ctx.roundRect(x - 5, y - 7, 102, h, 19)
+      ctx.rect(x + 110, y - 10, -130, 90)
       ctx.fill('evenodd')
       ctx.restore()
       ctx.strokeStyle = INK
       ctx.lineWidth = 5
       ctx.beginPath()
-      ctx.roundRect(x, CUSHION_TOP, 102, 54, 19)
+      ctx.roundRect(x, y, 102, h, 19)
       ctx.stroke()
       ctx.strokeStyle = 'rgba(58,31,82,.38)'
       ctx.lineWidth = 3
       ctx.beginPath()
-      ctx.moveTo(x + 16, CUSHION_TOP + 13)
-      ctx.lineTo(x + 24, CUSHION_TOP + 18)
-      ctx.moveTo(x + 86, CUSHION_TOP + 13)
-      ctx.lineTo(x + 78, CUSHION_TOP + 18)
+      ctx.moveTo(x + 14, y + 11)
+      ctx.lineTo(x + 22, y + 16)
+      ctx.moveTo(x + 88, y + 11)
+      ctx.lineTo(x + 80, y + 16)
       ctx.stroke()
     })
   }
@@ -313,7 +412,7 @@ export class BattleView {
     ctx.strokeStyle = '#d9a873'
     ctx.lineWidth = 7
     ctx.beginPath()
-    ctx.ellipse(VIEW.width / 2, 372, 222, 74, 0, Math.PI, Math.PI * 2)
+    ctx.ellipse(VIEW.width / 2, this.at.cushionTop - 30, 222, 74, 0, Math.PI, Math.PI * 2)
     ctx.stroke()
     ctx.strokeStyle = '#fff3d6'
     ctx.lineWidth = 2.5
@@ -323,7 +422,7 @@ export class BattleView {
 
   private drawZones(ctx: CanvasRenderingContext2D, b: Battle): void {
     for (const z of b.zones) {
-      const y = toView(z.y)
+      const y = this.at.toY(z.y)
       const left = Math.min(1, (z.until - b.time) / 0.5)
       ctx.globalAlpha = left
       ctx.fillStyle = 'rgba(93,181,92,.42)'
@@ -331,7 +430,7 @@ export class BattleView {
       ctx.lineWidth = 3
       ctx.setLineDash([9, 7])
       ctx.beginPath()
-      ctx.ellipse(z.x, y, z.radius, z.radius * TILT, 0, 0, Math.PI * 2)
+      ctx.ellipse(z.x, y, z.radius, z.radius * this.at.flat, 0, 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
       ctx.setLineDash([])
@@ -340,7 +439,7 @@ export class BattleView {
       ctx.fillStyle = '#fffaf0'
       ;['가', '나', '다', '라'].forEach((c, i) => {
         const a = (i * Math.PI) / 2 + b.time * 0.8
-        ctx.fillText(c, z.x + Math.cos(a) * z.radius * 0.55, y + 6 + Math.sin(a) * z.radius * 0.55 * TILT)
+        ctx.fillText(c, z.x + Math.cos(a) * z.radius * 0.55, y + 6 + Math.sin(a) * z.radius * 0.55 * this.at.flat)
       })
       ctx.globalAlpha = 1
     }
@@ -369,7 +468,7 @@ export class BattleView {
       case 'ring': {
         const r = f.size * (0.45 + 0.55 * Math.min(1, t * 2.4))
         ctx.beginPath()
-        ctx.ellipse(f.x, f.y, r, r * TILT, 0, 0, Math.PI * 2)
+        ctx.ellipse(f.x, f.y, r, r * this.at.flat, 0, 0, Math.PI * 2)
         ctx.fillStyle = f.color + '66'
         ctx.fill()
         ctx.strokeStyle = '#ffffff'
@@ -392,7 +491,7 @@ export class BattleView {
         ctx.stroke()
         break
       case 'message': {
-        const y = f.y + (CUSHION_TOP - f.y) * t
+        const y = f.y + (this.at.cushionTop - f.y) * t
         ctx.globalAlpha = 1
         ctx.fillStyle = '#e5484d'
         ctx.strokeStyle = INK
@@ -415,20 +514,20 @@ export class BattleView {
       const x = Math.min(VIEW.width - 44, Math.max(44, u.x))
       // 나란히 선 두 동료의 이름이 겹치지 않게 안쪽을 더 높이 단다
       const inner = Math.abs(u.x - VIEW.width / 2) < 130
-      label(ctx, c.text, x, UNIT_FOOT - (u.id === 'dog' ? 146 : inner ? 106 : 88), 15, '#fff3c4')
+      label(ctx, c.text, x, this.at.foot - (u.id === 'dog' ? 146 : inner ? 106 : 88), 15, '#fff3c4')
       ctx.globalAlpha = 1
     }
   }
 }
 
-function drawShot(ctx: CanvasRenderingContext2D, s: Shot, lead: number): void {
+function drawShot(ctx: CanvasRenderingContext2D, s: Shot, lead: number, at: Layout): void {
   const y = s.y + s.vy * lead
   // 총구에서 나와 제 길로 합쳐지는 것처럼 보이게, 막 쏜 총알은 총 쪽으로 옮겨 그린다
   const near = Math.max(0, 1 - (392 - y) / 110)
   const gun = s.owner === 'dog' ? { x: 58, y: 18 } : { x: 0, y: 34 }
   ctx.save()
-  ctx.translate(s.x + s.vx * lead + gun.x * near, toView(y) + gun.y * near)
-  ctx.rotate(Math.atan2(s.vy * TILT, s.vx))
+  ctx.translate(s.x + s.vx * lead + gun.x * near, at.toY(y) + gun.y * near)
+  ctx.rotate(Math.atan2(s.vy * at.tilt, s.vx))
   ctx.strokeStyle = INK
   ctx.lineWidth = 2.4
   ctx.fillStyle = s.element ? ELEMENTS[s.element].color : CREAM

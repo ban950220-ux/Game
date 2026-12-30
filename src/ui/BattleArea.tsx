@@ -1,0 +1,165 @@
+import type { ComponentChildren } from 'preact'
+import { useEffect, useReducer, useRef } from 'preact/hooks'
+import { startLoop } from '../app/loop'
+import { FAST } from '../app/params'
+import { xpNeeded } from '../core/battle/cards'
+import type { Battle } from '../core/battle/types'
+import { stageName } from '../core/stage'
+import { canStarUp } from '../core/stars'
+import { ownedCompanions } from '../core/team'
+import { CARD, GACHA, WAVE } from '../data/balance'
+import { SKILLS } from '../data/companions'
+import { BattleView, VIEW } from '../view/battleView'
+import { dogSprite, spriteUrl, type SpriteBank } from '../view/sprites'
+import { ElementIcon } from './ElementIcon'
+import { formatNumber } from './format'
+import { useGame, type MenuId } from './game-context'
+import { Coin, Expand, Gear, Gem } from './icons'
+import { PrepCard, ResultCard } from './StageCards'
+
+const MENUS: [MenuId, string][] = [['upgrade', '강화'], ['team', '팀'], ['mission', '미션'], ['gacha', '뽑기']]
+
+interface Props {
+  bank: SpriteBank
+  /** 전투를 화면 가득 보는 중인지 */
+  wide: boolean
+  menu: MenuId
+  paused: boolean
+  onToggle(): void
+  onMenu(id: MenuId): void
+  children: ComponentChildren
+}
+
+export function BattleArea({ bank, wide, menu, paused, onToggle, onMenu, children }: Props) {
+  const game = useGame()
+  const { session, state, look } = game
+  const canvas = useRef<HTMLCanvasElement>(null)
+  // 전투는 스스로 바뀌는 객체라서, 위쪽 글자는 1초에 10번 따로 다시 그린다
+  const [, redraw] = useReducer((n: number, _: void) => n + 1, 0)
+  const live = useRef({ game, wide, menu, paused })
+  live.current = { game, wide, menu, paused }
+
+  useEffect(() => {
+    const el = canvas.current!
+    const ctx = el.getContext('2d')!
+    const view = new BattleView(bank)
+    let seconds = 0
+    session.onEvents = (b, events) => view.handle(b, events, seconds)
+    let drawnAt = 0
+    let [battle, offers, phase, status] = [session.battle, session.battle.offers, session.phase, session.battle.status]
+    return startLoop((delta, now) => {
+      const { game, wide, menu, paused } = live.current
+      seconds = now / 1000
+      if (!paused) session.advance(delta, FAST)
+      if (battle !== session.battle) view.reset()
+
+      const width = Math.round(el.clientWidth * devicePixelRatio)
+      const height = Math.round(el.clientHeight * devicePixelRatio)
+      if (el.width !== width || el.height !== height) Object.assign(el, { width, height })
+      const scale = width / VIEW.width
+      view.draw(ctx, session.battle, {
+        scale, now: seconds, lead: paused ? 0 : session.lead, look: game.look,
+        height: wide ? height / scale : VIEW.height,
+        menu: wide ? null : MENUS.findIndex(([id]) => id === menu),
+      })
+
+      const b = session.battle
+      const changed = battle !== b || offers !== b.offers || phase !== session.phase || status !== b.status
+      ;[battle, offers, phase, status] = [b, b.offers, session.phase, b.status]
+      if (changed) game.refresh()
+      else if (now - drawnAt > 100) redraw()
+      else return
+      drawnAt = now
+    })
+  }, [session, bank])
+
+  const b = session.battle
+  const fighting = session.phase === 'battle'
+  const { speed } = state.settings
+  const dots: Partial<Record<MenuId, boolean>> = {
+    team: ownedCompanions(state).some((id) => canStarUp(state, id)),
+    gacha: state.gems >= GACHA.price,
+  }
+  return (
+    <section
+      class="battle" data-testid="battle" data-phase={session.phase} data-status={b.status} data-time={b.time.toFixed(2)}
+      data-look={dogSprite('idle', look)}
+    >
+      <div class="stage">
+        <canvas ref={canvas} aria-label="전투 화면" role="img" onClick={onToggle} />
+        <nav class="cushions" aria-label="메뉴">
+          {MENUS.map(([id, name]) => (
+            <button key={id} aria-current={!wide && menu === id ? 'page' : undefined} onClick={() => onMenu(id)}>
+              {name}
+              {dots[id] && <i class="dot" />}
+            </button>
+          ))}
+        </nav>
+      </div>
+      <div class="hud">
+        <div class="hud-top">
+          <span class="chip"><Coin /><b data-testid="gold">{formatNumber(state.gold)}</b></span>
+          <span class="chip"><Gem /><b data-testid="gems">{formatNumber(state.gems)}</b></span>
+          <button class="hud-button icon first" aria-label={wide ? '작게 보기' : '크게 보기'} onClick={onToggle}><Expand wide={wide} /></button>
+          <button class="hud-button icon" aria-label="설정" onClick={() => game.show({ kind: 'settings' })}><Gear /></button>
+          <button
+            class="hud-button" aria-label={`${speed}배속, 눌러서 바꾸기`}
+            onClick={() => game.dispatch({ type: 'set', settings: { speed: speed === 1 ? 2 : 1 } })}
+          >{speed}배속</button>
+        </div>
+        {session.phase === 'prep' && <PrepCard onTeam={() => { onMenu('team'); session.editTeam(true) }} />}
+        {session.phase === 'result' && <ResultCard />}
+        {fighting && <Meters battle={b} />}
+        {fighting && wide && b.status === 'running' && <Learned battle={b} dog={dogSprite('idle', look)} />}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Meters({ battle: b }: { battle: Battle }) {
+  const wave = Math.max(1, b.wave)
+  return (
+    <>
+      <Meter class="wave" value={wave / WAVE.count} testId="wave">
+        <span>{stageName(b.plan.stage)}</span><span>웨이브 {wave} / {WAVE.count}</span>
+      </Meter>
+      <div class="hud-bottom">
+        <Meter class="wall" value={b.wallHp / b.wallMaxHp} testId="wall">
+          <span>방어선 {formatNumber(Math.ceil(b.wallHp))}{b.shield >= 1 && ` + ${formatNumber(b.shield)}`}</span>
+        </Meter>
+        <Meter class="xp" value={b.xp / xpNeeded(b.level)}><span>레벨 {b.level}</span></Meter>
+      </div>
+    </>
+  )
+}
+
+function Meter({ class: name, value, testId, children }: {
+  class: string; value: number; testId?: string; children: ComponentChildren
+}) {
+  return (
+    <div class={`meter ${name}`} data-testid={testId}>
+      <i style={{ transform: `scaleX(${Math.min(1, Math.max(0, value))})` }} />
+      {children}
+    </div>
+  )
+}
+
+/** 이번 판에 배운 능력. 크게 볼 때만 보인다 */
+function Learned({ battle, dog }: { battle: Battle; dog: string }) {
+  const element = battle.units.find((u) => u.id === 'dog')?.element
+  return (
+    <ul class="learned" aria-label="이번 판에 배운 능력">
+      {element && <li><img src={spriteUrl(dog)} alt="" /><span>속성 탄환</span><ElementIcon element={element} size={18} /></li>}
+      {battle.skills.map((s) => (
+        <li key={s.id}>
+          <img src={spriteUrl(s.owner === 'dog' ? dog : s.owner)} alt="" />
+          <span>{SKILLS[s.id]!.name}</span>
+          <span class="rank" role="img" aria-label={`${s.rank}단계`}>
+            {Array.from({ length: CARD.maxRank }, (_, i) => <i key={i} class={i < s.rank ? 'on' : ''} />)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}

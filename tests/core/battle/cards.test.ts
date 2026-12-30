@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { demoBattle } from '../../../src/app/demo'
 import { createBattle, step } from '../../../src/core/battle/battle'
 import { autoPick, offerCards, pickCard, rerollCards } from '../../../src/core/battle/cards'
 import { gainSkill } from '../../../src/core/battle/skills'
 import type { Battle, CardOffer, CardStyle } from '../../../src/core/battle/types'
 import { SKILLS, unlockedSkills } from '../../../src/data/companions'
+import { practiceBattle } from '../../practice'
 import { choosing, emptyField, makeInput, makePlan, playToEnd, run, teamAt } from '../../helpers'
 
 const field = (levels: Parameters<typeof teamAt>[0]) => emptyField({ units: teamAt(levels) })
@@ -195,7 +195,7 @@ test('적을 늦추거나 멈추거나 밀어내는 스킬은 방어, 나머지 
 
 test('연습 팀으로 한 판을 하면 성향에 따라 배우는 능력이 달라진다', () => {
   const learned = (style: CardStyle) => {
-    const b = createBattle(demoBattle(1))
+    const b = createBattle(practiceBattle(1))
     while (b.skills.length < 4 && b.status !== 'won' && b.status !== 'lost') {
       if (b.status === 'choosing') pickCard(b, autoPick(b.offers, style))
       step(b)

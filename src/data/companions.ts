@@ -118,3 +118,7 @@ export const SKILLS: Record<string, SkillBase & { unlockLevel?: UnlockLevel }> =
 export function unlockedSkills(owner: UnitId, level: number): string[] {
   return LIST.filter((s) => s.owner === owner && s.unlockLevel <= level).map((s) => s.id)
 }
+
+/** 해금되는 순서대로 늘어놓은 스킬 */
+export const companionSkills = (owner: UnitId): SkillDef[] =>
+  LIST.filter((s) => s.owner === owner).sort((a, b) => a.unlockLevel - b.unlockLevel)

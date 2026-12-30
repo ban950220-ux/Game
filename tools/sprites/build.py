@@ -13,16 +13,22 @@ SIZE, FOOT = 512, 480
 
 # 이름: (그리는 함수, 발끝 높이, 512 안에 담을 폭)
 UNITS = {
-    'dog-idle': (lambda r: c.dog(r, flash=False), 112, 300),
-    'dog-worry': (lambda r: c.dog(r, flash=False, mood='sly'), 112, 300),
-    'dog-win': (c.dog_joy, 128, 330),
-    'dog-nap': (c.dog_nap, 78, 260),
     'cat': (c.cat, 75, 170),
     'owl': (c.owl, 77, 170),
     'chick': (c.chick, 62, 180),
     'mole': (c.mole, 78, 180),
     'sparrow': (c.sparrow, 66, 170),
     'worm': (c.worm, 76, 175),
+}
+# 가운데가 (0, 0)인 그림: (그리는 함수, 담을 폭)
+ITEMS = {
+    'item-bone-pistol': (c.item_pistol, 130),
+    'item-snack-shotgun': (c.item_shotgun, 130),
+    'item-red-scarf': (c.item_scarf, 120),
+    'item-check-scarf': (c.item_check_scarf, 120),
+    'item-squeaky-ball': (c.item_ball, 110),
+    'item-old-doll': (c.item_doll, 118),
+    'parcel': (c.parcel, 200),
 }
 ENEMIES = {
     'blanket': (c.blanket, 64, 190),
@@ -32,6 +38,18 @@ ENEMIES = {
     'five-more-minutes': (c.alarm, 80, 200),
     'warm-blanket-king': (c.king, 84, 236),
 }
+
+
+def dogs():
+    """낀 총과 스카프마다 한 장씩. 이름은 dog-idle-<총>-<스카프>이고, 처음 모습(권총, 스카프 없음)은 dog-idle이다."""
+    out = {}
+    for scarf, neck in (('', None), ('-red-scarf', 'red'), ('-check-scarf', 'check')):
+        for gun, held in (('', 'pistol'), ('-snack-shotgun', 'shotgun')):
+            out[f'dog-idle{gun}{scarf}'] = (lambda r, g=held, n=neck: c.dog(r, gun=g, neck=n), 112, 300)
+            out[f'dog-worry{gun}{scarf}'] = (lambda r, g=held, n=neck: c.dog(r, 'sly', g, n), 112, 300)
+        out[f'dog-win{scarf}'] = (lambda r, n=neck: c.dog_joy(r, n), 128, 330)
+    out['dog-nap'] = (c.dog_nap, 78, 260)
+    return out
 
 
 def svg(draw, foot, box):
@@ -49,13 +67,19 @@ def wrap(r, w, h):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    files = {name: svg(*spec) for name, spec in UNITS.items()}
+    files = {name: svg(*spec) for name, spec in {**dogs(), **UNITS}.items()}
+    for name, (draw, box) in ITEMS.items():
+        files[name] = svg(draw, (FOOT - SIZE / 2) * box / SIZE, box)
     for name, (draw, foot, box) in ENEMIES.items():
         for element, colors in c.PALETTE.items():
             files[f'{name}-{element}'] = svg(lambda r: draw(r, *colors), foot, box)
     room = Vec()
     c.bedroom(room)
     files['bedroom'] = wrap(room, 420, 460)
+    # 전투를 크게 볼 때의 긴 방
+    tall = Vec()
+    c.bedroom(tall, 900, 430)
+    files['bedroom-tall'] = wrap(tall, 420, 900)
     for name, text in files.items():
         (OUT / f'{name}.svg').write_text(text)
     print(f'{len(files)}개, {sum(map(len, files.values())) // 1024}KB')

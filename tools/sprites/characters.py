@@ -50,8 +50,13 @@ def tail(r):
 
 def toes(r,x,y): r.line(f"M{x-5},{y+1} L{x-5},{y+7} M{x+5},{y+1} L{x+5},{y+7}",'#b9a4b4',2.8)
 
-def scarf(r):
-    r.shape("M-39,62 C-22,86 22,86 39,62 L38,78 C18,98 -18,98 -38,78 Z",'#e5484d'); r.shape("M-14,86 L-30,112 L5,107 Z",'#e5484d')
+def scarf(r,kind=None):
+    if not kind:  # 스카프가 없으면 파란 목줄과 뼈다귀 이름표
+        r.shape("M-37,64 C-22,82 22,82 37,64 L36,73 C18,91 -18,91 -36,73 Z",'#3b7dd8'); r.shape(ell(0,92,9,9),'#ffd34d',sw=4); return
+    c='#e5484d' if kind=='red' else '#38a3a5'
+    r.shape("M-39,62 C-22,86 22,86 39,62 L38,78 C18,98 -18,98 -38,78 Z",c); r.shape("M-14,86 L-30,112 L5,107 Z",c)
+    if kind=='check':
+        for x,y,k in((-24,79,5),(-8,86,5),(8,86,5),(24,79,5),(-15,100,5)): r.shape(f"M{x},{y-k} L{x+k},{y} L{x},{y+k} L{x-k},{y} Z",'#fffaf0',flat=True)
 
 def torso(r):
     r.shape("M-36,64 C-46,96 -42,120 -20,122 L22,122 C44,120 48,96 36,64 Z",W)
@@ -59,24 +64,31 @@ def torso(r):
     r.line("M-10,104 L-6,110 L0,104 L6,110 L10,104",'#d8c6cf',3)
     for x in(-19,19): r.shape(ell(x,121,17,11),W); toes(r,x,121)
 
-def dog(r,flash=True,mood='grin',gun=True):
+def pistol(r):
+    r.shape(rr(-12,4,15,26,5),'#3b7dd8'); r.shape(rr(24,-9,36,17,5),'#ffd34d'); r.shape(rr(-20,-13,48,25,8),'#ff7a3d'); r.shape(rr(56,-13,11,25,4),'#ff7a3d')
+    for p in((-8,-4),(-8,3),(14,-4),(14,3)): r.shape(ell(*p,4.4,4.2),'#ffffff',flat=True)
+    r.shape(rr(-8,-3.4,22,6.4,2),'#ffffff',flat=True)
+
+def shotgun(r,stock=True):
+    if stock: r.shape("M-44,2 L-14,-8 L-10,12 L-40,28 Z",'#5fb7c4')
+    r.shape(rr(-6,8,13,18,5),'#5fb7c4'); r.shape(rr(16,-16,46,13,5),'#ffd34d'); r.shape(rr(16,-3,46,13,5),'#ffd34d'); r.shape(rr(-18,-17,40,28,8),'#ef7f92'); r.shape(rr(58,-19,9,32,4),'#ef7f92')
+    r.shape(ell(1,-3,8,8),'#a8642f',flat=True)
+    for p in((-2,-5),(3,-1)): r.shape(ell(*p,1.6,1.6),'#5d3517',flat=True)
+
+def dog(r,mood='grin',gun='pistol',neck=None):
     r.push(0,-6,.92)
     r.shadow(0,128,62,13); tail(r); torso(r)
-    if gun: r.shape("M26,80 C42,74 62,78 82,86 C92,92 86,108 74,106 C56,104 40,104 28,102 Z",W)
-    r.push(0,11 if mood=='sly' else 0); head(r,mood); r.pop(); scarf(r)
+    r.shape("M26,80 C42,74 62,78 82,86 C92,92 86,108 74,106 C56,104 40,104 28,102 Z",W)
+    r.push(0,11 if mood=='sly' else 0); head(r,mood); r.pop(); scarf(r,neck)
     r.push(-37,92,1,14); r.shape(ell(0,0,12,17),W); r.pop()
-    if gun:
-        r.push(70,74,1.24,-50); r.shape(rr(-12,4,15,26,5),'#3b7dd8'); r.shape(rr(24,-9,36,17,5),'#ffd34d'); r.shape(rr(-20,-13,48,25,8),'#ff7a3d'); r.shape(rr(56,-13,11,25,4),'#ff7a3d')
-        for p in((-8,-4),(-8,3),(14,-4),(14,3)): r.shape(ell(*p,4.4,4.2),'#ffffff',flat=True)
-        r.shape(rr(-8,-3.4,22,6.4,2),'#ffffff',flat=True)
-        if flash: r.push(84,0,.9,50); r.shape("M0,-20 L5,-6 L20,-4 L8,5 L12,20 L0,11 L-12,20 L-8,5 L-20,-4 L-5,-6 Z",'#ffe45c',sw=4); r.pop()
-        r.pop(); r.shape(ell(84,93,13,12),W); r.line("M80,97 L81,103 M88,96 L90,102",'#b9a4b4',2.8)
+    r.push(70,74,1.24,-50); pistol(r) if gun=='pistol' else shotgun(r,stock=False); r.pop()
+    r.shape(ell(84,93,13,12),W); r.line("M80,97 L81,103 M88,96 L90,102",'#b9a4b4',2.8)
     r.pop()
 
-def dog_joy(r):
+def dog_joy(r,neck=None):
     r.shadow(0,128,62,13)
     for d in("M-134,96 C-142,82 -144,66 -138,50","M-148,88 C-154,76 -155,66 -152,56"): r.line(d,'#ffd34d',5)
-    tail(r); torso(r); head(r,'joy'); scarf(r)
+    tail(r); torso(r); head(r,'joy'); scarf(r,neck)
     r.push(-37,92,1,14); r.shape(ell(0,0,12,17),W); r.pop()
     r.push(60,84,1,44); r.shape(rr(-12,-34,24,56,12),W); r.pop(); r.shape(ell(83,60,16,15),W); r.line("M80,50 L83,56 M90,53 L90,60",'#b9a4b4',2.8)
 
@@ -229,3 +241,36 @@ def bedroom(r,h=460,rugy=205):
     for i in range(7): r.shape(f"M{i*60},0 L{i*60+60},0 L{i*60+60},{h} L{i*60},{h} Z",woods[i%3],flat=True); r.line(f"M{i*60},0 L{i*60},{h}",'#b57f4c',3)
     for i,y in enumerate((150,380,270,340,90,300,240)): r.line(f"M{i*60},{y} L{i*60+60},{y}",'#b57f4c',3)
     r.shape(ell(210,rugy,180,96),'#7fb8a4'); r.shape(ell(210,rugy,154,78),'#a5d3bf',flat=True); r.shape(ell(210,rugy,116,56),'#8cc4ae',flat=True)
+
+# 아이템과 택배 상자. 가운데가 (0, 0)
+def item_pistol(r): r.push(-16,6,1.25,-22); pistol(r); r.pop()
+
+def item_shotgun(r): r.push(-12,8,1.08,-22); shotgun(r); r.pop()
+
+def item_scarf(r,c='#e5484d',check=False):
+    r.shape("M-46,-26 C-20,-10 20,-10 46,-26 L42,-6 L4,40 L-4,40 L-42,-6 Z",c)
+    if check:
+        for x,y in((-20,-4),(0,4),(20,-4),(-10,12),(10,12),(0,24)): r.shape(f"M{x},{y-7} L{x+7},{y} L{x},{y+7} L{x-7},{y} Z",'#fffaf0',flat=True)
+    r.shape(rr(-50,-34,100,15,7),dark(c,.12))
+
+def item_check_scarf(r): item_scarf(r,'#38a3a5',True)
+
+def item_ball(r):
+    for i in range(10): a=math.pi*i/5; r.shape(ell(34*math.sin(a),-34*math.cos(a),8,8),'#f6c52f',sw=4)
+    r.shape(ell(0,0,34,34),'#f6c52f'); r.shape(ell(-9,-3,3.6,5),INK,flat=True); r.shape(ell(9,-3,3.6,5),INK,flat=True); r.line("M-7,9 C-3,14 3,14 7,9",INK,3)
+
+def item_doll(r):
+    B='#c9a0d8'; r.shape(ell(0,22,24,22),B)
+    for f in(1,-1): r.push(fx=f); r.shape(ell(-22,-32,11,12),B); r.shape(ell(-24,16,9,14),B); r.shape(ell(-13,42,11,8),B); r.pop()
+    r.shape(ell(0,-12,30,26),B); r.shape(ell(0,-3,13,9),'#fffaf0',flat=True); r.shape(ell(0,-7,5,3.6),INK,flat=True)
+    r.line("M-16,-20 L-8,-12 M-8,-20 L-16,-12",INK,3.6); r.shape(ell(12,-16,4,5),INK,flat=True); r.line("M-6,20 L6,28 M-4,28 L4,20",'#7d5a8c',3)
+
+def parcel(r):
+    r.shadow(0,74,86,14)
+    r.shape("M-62,-22 L0,-40 L62,-22 L0,-2 Z",'#6b4226')
+    for x,y,k in((-26,-62,1),(22,-74,1.3),(4,-44,.8),(48,-50,.8)): r.push(x,y,k); r.shape("M0,-14 L4,-4 L14,0 L4,4 L0,14 L-4,4 L-14,0 L-4,-4 Z",'#ffe45c',sw=4); r.pop()
+    r.shape("M-62,-22 L0,-2 L0,74 L-62,50 Z",'#d79a55'); r.shape("M62,-22 L0,-2 L0,74 L62,50 Z",'#e8b36f')
+    r.shape("M-62,-22 L0,-2 L-26,18 L-90,-6 Z",'#efc182'); r.shape("M62,-22 L0,-2 L26,18 L90,-6 Z",'#f6cd92')
+    r.push(33,38); r.shape(ell(0,6,11,9),'#a8642f',flat=True)
+    for x,y in((-12,-5),(-4,-11),(5,-11),(13,-5)): r.shape(ell(x,y,4.4,5.4),'#a8642f',flat=True)
+    r.pop()

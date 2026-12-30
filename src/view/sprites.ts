@@ -1,3 +1,5 @@
+import type { ItemKind } from '../data/items'
+
 /**
  * 그림 규격: 투명 배경 512x512, 발끝이 (256, 480).
  * src/assets/sprites의 파일을 같은 이름으로 바꾸면 게임 그림이 바뀐다.
@@ -10,6 +12,19 @@ export function spriteUrl(name: string): string {
   const url = FILES[`../assets/sprites/${name}.svg`]
   if (!url) throw new Error(`없는 그림: ${name}`)
   return url
+}
+
+/** 강아지가 낀 총과 스카프 */
+export interface DogLook {
+  gun: ItemKind | null
+  scarf: ItemKind | null
+}
+
+/** 장비에 맞는 강아지 그림의 이름. 그 모습의 그림이 없으면 기본 그림을 쓴다. */
+export function dogSprite(mood: 'idle' | 'worry' | 'win' | 'nap', { gun, scarf }: DogLook): string {
+  const held = gun === 'snack-shotgun' && mood !== 'win' ? `-${gun}` : ''
+  const name = `dog-${mood}${held}${scarf ? `-${scarf}` : ''}`
+  return FILES[`../assets/sprites/${name}.svg`] ? name : `dog-${mood}`
 }
 
 export class SpriteBank {

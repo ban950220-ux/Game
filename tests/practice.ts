@@ -1,12 +1,14 @@
-import type { BattleInput } from '../core/battle/types'
-import type { UnitId } from '../core/types'
-import { DEMO, UNIT } from '../data/balance'
-import { unlockedSkills, UNITS } from '../data/companions'
+import type { BattleInput } from '../src/core/battle/types'
+import type { UnitId } from '../src/core/types'
+import { UNIT } from '../src/data/balance'
+import { unlockedSkills, UNITS } from '../src/data/companions'
 
 const TEAM: UnitId[] = ['dog', 'cat', 'owl', 'chick', 'worm']
 
-/** 성장 기능이 생기기 전까지 전투를 시험해 볼 정해진 팀과 적. */
-export function demoBattle(seed: number): BattleInput {
+/** 규칙을 시험해 볼 중간쯤 자란 팀과 정해진 적 */
+const DEMO = { stage: 8, attackLevel: 3, skillLevel: 10, wallHp: 200, rerolls: 2 }
+
+export function practiceBattle(seed: number): BattleInput {
   return {
     seed,
     plan: {
