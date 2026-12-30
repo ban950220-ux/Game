@@ -1,0 +1,48 @@
+# 오늘도 지켜멍
+
+방치형 로그라이크 디펜스 웹 게임(TypeScript, Vite, Preact, 캔버스). 혼자나 가까운 사람들과 하는 비영리 게임이다. 앱스토어에 내거나 돈을 받는 기능(결제, 광고)은 만들지 않는다.
+
+## 명령
+
+- `npm test` - 규칙 검사(vitest, 몇 초)
+- `npx tsc --noEmit` - 타입 검사. 커밋 전에 `npm test`와 함께 통과해야 한다
+- `npm run e2e` - 폰 크기 화면 검사(약 1분). 빌드와 서버 실행까지 알아서 한다. 하나만: `npx playwright test gems -g "이름"`
+- `npm run balance -- [날짜=14] [사람 수=15]` - 성장 속도 재기(약 1분). 목표를 벗어나면 실패로 끝난다
+- `npm run build:single` - 파일 하나로 된 게임(`dist-single/index.html`)
+- `python3 tools/sprites/build.py` - 캐릭터 그림 다시 만들기, `node tools/icons.mjs` - 앱 아이콘 다시 만들기
+
+## 구조
+
+- `src/core` - 게임 규칙. 순수 함수만. DOM, `Date.now()`, `Math.random()` 금지(시각과 난수는 인자로 받는다)
+- `src/data` - 동료, 적, 아이템, 미션 표. **조정하는 숫자는 모두 `src/data/balance.ts`에** 둔다
+- `src/view` - 캔버스 그리기, `src/ui` - 화면(Preact), `src/app` - 시간, 저장, 소리, 오프라인처럼 브라우저와 닿는 부분
+- `src/sim` - 화면 없이 며칠을 해 보는 모의 플레이
+
+## 규칙
+
+- 기록(`GameState`)은 `reduce(state, action)`로만 바꾼다. 바뀐 것이 없으면 같은 객체를 돌려준다
+- 전투 한 칸은 1/30초로 고정이다. 같은 시드면 결과가 같아야 한다
+- 보석은 생활 미션으로만 늘어난다
+- 화면 글은 한국어. 속성은 색만으로 구분하지 않고 항상 무늬를 함께 보여 준다
+- 저장에 항목을 더할 때는 `newGame`에 기본값을 넣으면 옛 기록에 채워진다(`src/core/save.ts`의 `parseSave`)
+- 저장소는 공개다. 강아지 사진 원본과 개인정보를 넣지 않는다
+- 인터넷에 올리는 일(배포, 공개 링크)은 하기 전에 사용자에게 확인받는다
+
+## 숫자를 바꿀 때
+
+1. `src/data/balance.ts`를 고친다. 검사는 숫자를 직접 적지 말고 이 표를 가져다 쓴다
+2. `npm run balance`로 목표를 확인한다. 원리와 이유는 `docs/balance.md`
+3. 방치 수입과 적 체력이 스테이지마다 느는 비율(1.22)은 같아야 한다. 다르면 갈수록 빨라지거나 막힌다
+
+## 걸리기 쉬운 곳
+
+- 화면 검사는 `?seed=1`, `?speed=20`으로 판을 고정하고 빨리 감는다. seed가 있으면 `window.guardDog`로 전투를 들여다볼 수 있다
+- 화면 검사는 서비스 워커를 막고 돈다. 오프라인 검사(`pwa.spec.ts`)에서만 켠다
+- `Address in use`나 `Found another Vite preview process`가 나오면 앞 실행의 서버가 아직 꺼지는 중이다. 잠시 뒤 다시 돌린다
+- `BattleView`의 `stamp`와 `SpriteBank.drawMany`는 ctx에 배율만 걸려 있다고 보고 그린다. 회전이나 이동을 건 채로 부르지 않는다
+- 적마다 그리는 것은 `stamp`나 `drawMany`로 한 번 그려 두고 쓴다. 매번 새로 그리면 성능 검사(`perf.spec.ts`)를 넘지 못한다
+- 카드가 뜬 뒤 0.35초 동안의 누름은 일부러 무시한다(`aria-disabled`)
+
+## 문서
+
+기획 `docs/superpowers/specs/`, 계획 `docs/superpowers/plans/`, 단계별 기록과 결정 `docs/progress.md`. 새로 정한 것과 이유는 `docs/progress.md`에 적는다.
