@@ -68,6 +68,7 @@ function report(results, days, people) {
   const stageAt = (mode, day) => median(of(mode).map((r) => r.log[day - 1].bestStage))
   const perDay = (mode) => stageAt(mode, days) / days
   const stuck = (mode) => median(of(mode).map((r) => r.log.at(-1).longestStuckHours))
+  const long = of('none').filter((r) => Math.round(r.log.at(-1).longestStuckHours) > 24).length
   const marks = [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60].filter((d) => d <= days)
 
   console.log(`${people}명이 하루 ${MINUTES_PER_DAY}분씩 ${days}일 동안 한 결과의 중간값\n`)
@@ -76,7 +77,7 @@ function report(results, days, people) {
   for (const [mode, { name }] of Object.entries(MODES)) {
     console.log(`| ${name} | ${marks.map((d) => stageAt(mode, d)).join(' | ')} | ${perDay(mode).toFixed(2)} | ${Math.round(stuck(mode))}시간 |`)
   }
-  console.log()
+  console.log(`\n미션 없이 하루 넘게 막힌 적이 있는 사람: ${people}명 중 ${long}명\n`)
   const checks = [
     ['미션 없이 하루 2~3스테이지', perDay('none'), 2, 3],
     ['미션을 다 하고 뽑으면 1.7~2.3배', perDay('gacha') / perDay('none'), 1.7, 2.3],

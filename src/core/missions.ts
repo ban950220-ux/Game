@@ -31,10 +31,17 @@ export function missionsDone(s: GameState, day: MissionDay, today: string): stri
 export function canCheck(s: GameState, id: string, day: MissionDay, today: string): boolean {
   const done = missionsDone(s, day, today)
   return (
+    isRemembered(s.missions, keyOf(day, today)) &&
     allMissions(s).some((m) => m.id === id) &&
     done.length < MISSION.perDay &&
     done.filter((d) => d === id).length < MISSION.sameLimit
   )
+}
+
+/** 기록이 꽉 찼을 때, 남아 있는 가장 오래된 날보다 앞은 이미 받았는지 알 수 없다. */
+function isRemembered({ days }: MissionState, day: string): boolean {
+  const kept = Object.keys(days)
+  return kept.length < MISSION.keepDays || kept.some((d) => d <= day)
 }
 
 /** n번째 칸이 주는 보석. 마지막 칸에는 보너스가 붙는다 */

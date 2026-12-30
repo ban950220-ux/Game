@@ -53,6 +53,18 @@ test('없는 동료나 없는 아이템을 가리키면 빼고 불러온다', ()
   expect(loaded).toMatchObject({ ok: true, state: { team: ['cat'], equipped: { scarf: null } } })
 })
 
+test('옛 버전의 기록은 불러오면 지금 버전이 된다', () => {
+  const loaded = load(JSON.stringify({ ...fresh(), version: 0 }))
+  expect(loaded).toEqual({ ok: true, state: fresh() })
+})
+
+test('끼운 총이 사라져도 다시 저장하고 불러올 수 있다', () => {
+  const s = fresh()
+  const first = load(JSON.stringify({ ...s, items: [{ ...s.items[0], kind: 'old-gun' }] }))
+  expect(first).toMatchObject({ ok: true, state: { items: [], equipped: { gun: null } } })
+  expect(load(serialize(first.ok ? first.state : s))).toEqual(first)
+})
+
 test('숫자가 망가진 상태는 저장하지 않는다', () => {
   expect(() => serialize({ ...fresh(), gold: NaN })).toThrow()
   expect(() => serialize({ ...fresh(), gold: Infinity })).toThrow()

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { OWNER_KEY, openStore, SAVE_KEY, type SaveSlot } from '../../src/app/store'
+import { BEFORE_IMPORT_KEY, OWNER_KEY, openStore, SAVE_KEY, type SaveSlot } from '../../src/app/store'
 import { serialize } from '../../src/core/save'
 import { newGame } from '../../src/core/state'
 
@@ -98,5 +98,41 @@ describe('저장', () => {
     store!.dispatch({ type: 'set', settings: { speed: 2 } })
     expect(store!.saveFailed).toBe(true)
     expect(store!.state.settings.speed).toBe(2)
+  })
+})
+
+describe('백업 불러오기', () => {
+  const backup = { ...newGame(0, 9), bestStage: 1 }
+  const playing = () => memory({ [SAVE_KEY]: serialize({ ...newGame(0, 1), bestStage: 6 }) })
+
+  test('백업으로 바꾸고, 바꾸기 전 기록을 따로 남긴다', () => {
+    const slot = playing()
+    const { store } = open(slot)
+    expect(store!.restore(backup)).toBe(true)
+    expect(store!.state).toEqual(backup)
+    expect(saved(slot).bestStage).toBe(1)
+    expect(JSON.parse(slot.data[BEFORE_IMPORT_KEY]!).bestStage).toBe(6)
+  })
+
+  test.each([['따로 남길 때', BEFORE_IMPORT_KEY], ['백업을 쓸 때', SAVE_KEY]])('%s 저장이 실패하면 지금 기록으로 계속한다', (_, full) => {
+    const slot = playing()
+    const { store } = open(slot)
+    const { setItem } = slot
+    slot.setItem = (k, v) => { if (k === full) throw new Error('가득 참'); setItem(k, v) }
+    expect(store!.restore(backup)).toBe(false)
+    expect(store!.state.bestStage).toBe(6)
+    slot.setItem = setItem
+    store!.dispatch({ type: 'set', settings: { speed: 2 } })
+    expect(saved(slot).bestStage).toBe(6)
+  })
+
+  test('저장할 수 없는 브라우저나 다른 창에 넘긴 게임에서는 바꾸지 않는다', () => {
+    const blocked = open({ getItem() { throw new Error('막힘') }, setItem() { throw new Error('막힘') } }).store!
+    expect(blocked.restore(backup)).toBe(false)
+    const slot = playing()
+    const first = open(slot, 'a').store!
+    open(slot, 'b')
+    expect(first.restore(backup)).toBe(false)
+    expect(saved(slot).bestStage).toBe(6)
   })
 })

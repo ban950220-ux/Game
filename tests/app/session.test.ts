@@ -5,12 +5,12 @@ import { serialize } from '../../src/core/save'
 import { newCompanion, newGame, type GameState, type Settings } from '../../src/core/state'
 
 const FULL = { ...newCompanion(), level: 20 }
-function open(over: Partial<GameState> = {}, settings: Partial<Settings> = {}, seed = 1) {
+function open(over: Partial<GameState> = {}, settings: Partial<Settings> = {}, seed = 1, clock = { now: 0 }) {
   const fresh = newGame(0, 1)
   const raw = serialize({ ...fresh, ...over, settings: { ...fresh.settings, ...settings } })
   const { store } = openStore({ getItem: (k) => (k === 'guard-dog' ? raw : null), setItem() {} }, { now: 0, seed: 1, id: 'x' })
   let next = seed
-  const session = new Session(store!, { moment: () => ({ now: 0, tz: 0 }), seed: () => next++ })
+  const session = new Session(store!, { moment: () => ({ now: clock.now, tz: 0 }), seed: () => next++ })
   return { store: store!, session }
 }
 /** 화면처럼 0.05초씩 끊어서 진행한다. */
@@ -120,6 +120,34 @@ describe('전투', () => {
     expect(session.battle.wallMaxHp).toBeGreaterThan(wall)
     // 남은 비율은 그대로라서, 장비를 바꿔 끼워 체력을 채울 수 없다
     expect(session.battle.wallHp / session.battle.wallMaxHp).toBeCloseTo(50 / wall)
+  })
+
+  test('싸우는 중에 새벽 4시를 넘기면 어제 미션의 효과가 바로 사라진다', () => {
+    const HOUR = 3_600_000
+    const clock = { now: 3.9 * HOUR }
+    const { store, session } = open({}, {}, 1, clock)
+    session.go()
+    wait(session, 1)
+    const dog = () => session.battle.units[0]!.attack
+    const plain = dog()
+    store.dispatch({ type: 'check-mission', id: 'walk', day: 'today', at: { now: clock.now, tz: 0 } })
+    expect(dog()).toBeCloseTo(plain * 1.2)
+    clock.now = 4.1 * HOUR
+    store.dispatch({ type: 'collect-idle', at: { now: clock.now, tz: 0 } })
+    expect(dog()).toBeCloseTo(plain)
+  })
+
+  test('싸우는 중에 책읽기를 하면 이번 판의 다시 뽑기도 는다', () => {
+    const { store, session } = open()
+    session.go()
+    wait(session, 1)
+    session.battle.rerollsLeft = 1
+    const at = { now: 0, tz: 0 }
+    store.dispatch({ type: 'check-mission', id: 'read', day: 'today', at })
+    expect(session.battle.rerollsLeft).toBe(2)
+    // 되돌리면 다시 준다. 눌렀다 되돌리기를 거듭해 늘릴 수 없다
+    store.dispatch({ type: 'undo-mission', id: 'read', day: 'today', at })
+    expect(session.battle.rerollsLeft).toBe(1)
   })
 
   test('싸우는 중에 팀을 바꾸면 다음 판부터 나간다', () => {

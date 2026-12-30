@@ -1,5 +1,5 @@
 import { dayKey } from '../../src/core/missions'
-import { expect, menu, open, readSave, test } from './helpers'
+import { expect, menu, open, readSave, setHidden, test } from './helpers'
 
 const pawsOn = '[data-testid=paws] [data-on=true]'
 
@@ -45,6 +45,30 @@ test('나만의 미션을 추가하고 완료하고 지운다', async ({ page })
   await row.getByRole('button', { name: '지우기' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '지우기' }).click()
   await expect(row).toHaveCount(0)
+})
+
+test('나만의 미션을 쓰다가 자리를 비우거나 창 밖에서 손을 떼도 쓴 글이 남는다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2027-01-02T12:00:00') })
+  await open(page, { bestStage: 3, lastSeen: Date.parse('2027-01-02T12:00:00') })
+  await menu(page, '미션')
+  await page.getByRole('button', { name: '나만의 미션 추가' }).click()
+  const name = page.getByLabel('이름')
+  await name.fill('물 마시기')
+  // 글을 끌어서 고르다가 창 밖에서 손을 뗀다
+  const box = (await name.boundingBox())!
+  await page.mouse.move(box.x + 20, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(5, 5)
+  await page.mouse.up()
+  await expect(name).toHaveValue('물 마시기')
+  await setHidden(page, true)
+  await page.clock.fastForward(10 * 60_000)
+  await setHidden(page, false)
+  await page.clock.runFor(500)
+  await expect(name).toHaveValue('물 마시기')
+  await page.getByRole('button', { name: '추가하기' }).click()
+  // 쉬는 동안 모은 골드는 그다음에 알려 준다
+  await expect(page.getByRole('dialog', { name: '쉬는 동안 모은 골드' })).toBeVisible()
 })
 
 test('어제 깜빡한 미션은 보석만 받는다', async ({ page }) => {

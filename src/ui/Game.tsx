@@ -122,7 +122,7 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
     speaker.play('open')
     setModal({ kind: 'pulls', pulls, title: '환영 택배' })
   }
-  // 한 번에 하나만 띄운다
+  // 한 번에 하나만 띄운다. 열어 둔 창에서 하던 일이 사라지지 않게, 쉬는 동안 모은 골드는 그 창을 닫은 뒤에 알린다
   const dialog = warning ? (
     <Dialog title={warning === 'broken' ? '기록을 읽지 못했어요' : '저장할 수 없어요'}>
       <p>{warning === 'broken'
@@ -130,6 +130,8 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
         : '이 브라우저가 저장을 막고 있어요. 지금 하는 게임은 창을 닫으면 사라져요. 비공개 창이라면 일반 창에서 열어 주세요.'}</p>
       <button class="main" onClick={() => setWarning(null)}>알겠어요</button>
     </Dialog>
+  ) : modal ? (
+    <ModalView modal={modal} />
   ) : away ? (
     <IdleGold onDone={() => { awayRef.current = false; setAway(false) }} />
   ) : !state.welcomed ? (
@@ -138,7 +140,7 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
       <p>강아지를 도와줄 새 친구와 장비가 들어 있어요.</p>
       <button class="main" onClick={openParcel}>뜯어 보기</button>
     </Dialog>
-  ) : modal && <ModalView modal={modal} />
+  ) : null
 
   return (
     <GameContext.Provider value={game}>

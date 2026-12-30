@@ -2,6 +2,7 @@ import { applyStats, createBattle, step } from '../core/battle/battle'
 import { autoPick, pickCard, rerollCards } from '../core/battle/cards'
 import type { Battle, BattleEvent, StagePlan } from '../core/battle/types'
 import { battleReward, buildBattleInput, type BattleReward, type Moment } from '../core/game'
+import { dayKey } from '../core/missions'
 import { createRng } from '../core/rng'
 import { rollStage } from '../core/stage'
 import type { GameState } from '../core/state'
@@ -42,10 +43,12 @@ export class Session {
   private left = 0
   private editing = false
   private lastState: GameState
+  private lastDay: string
   private lastOffers: Battle['offers'] | null = null
 
   constructor(private readonly store: Store, private readonly tools: Tools) {
     this.lastState = store.state
+    this.lastDay = this.today()
     this.prepare()
     store.subscribe(() => this.follow())
   }
@@ -136,12 +139,20 @@ export class Session {
     this.battle = createBattle(this.input())
   }
 
-  /** 강화, 장비, 미션으로 능력치가 바뀌면 지금 판에 반영한다. */
+  private today(): string {
+    const { now, tz } = this.tools.moment()
+    return dayKey(now, tz)
+  }
+
+  /** 강화, 장비, 미션으로 능력치가 바뀌거나 새 날이 되면 지금 판에 반영한다. */
   private follow(): void {
     const [was, is] = [this.lastState, this.store.state]
+    const day = this.today()
+    const newDay = day !== this.lastDay
     this.lastState = is
+    this.lastDay = day
     const keys = ['dog', 'companions', 'team', 'items', 'equipped', 'missions'] as const
-    if (keys.every((k) => was[k] === is[k])) return
+    if (!newDay && keys.every((k) => was[k] === is[k])) return
     if (this.phase === 'prep') this.deploy()
     else if (this.phase === 'battle') applyStats(this.battle, this.input())
   }

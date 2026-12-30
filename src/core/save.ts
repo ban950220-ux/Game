@@ -18,7 +18,11 @@ export function parseSave(raw: string, fresh: GameState): LoadResult {
     const data: unknown = JSON.parse(raw)
     if (!isRecord(data) || typeof data.version !== 'number') return { ok: false, reason: 'broken' }
     if (data.version > fresh.version) return { ok: false, reason: 'newer-version' }
-    const s = fill(fresh, data) as GameState
+    // 끼운 장비는 비어 있을 수 있어서 아래에서 따로 읽는다
+    const { equipped, ...rest } = data
+    const worn = record(equipped ?? fresh.equipped)
+    const s = fill(fresh, rest) as GameState
+    s.version = fresh.version
     s.companions = Object.fromEntries(
       Object.entries(record(data.companions ?? fresh.companions))
         .filter(([id]) => id !== 'dog' && Object.hasOwn(UNITS, id))
@@ -33,7 +37,7 @@ export function parseSave(raw: string, fresh: GameState): LoadResult {
     )
     s.team = s.team.filter((id) => s.companions[id])
     for (const slot of ['gun', 'scarf', 'toy'] as const) {
-      const uid = record(data.equipped ?? fresh.equipped)[slot] ?? null
+      const uid = worn[slot] ?? null
       s.equipped[slot] = s.items.some((i) => i.uid === uid) ? (uid as string) : null
     }
     return { ok: true, state: s }

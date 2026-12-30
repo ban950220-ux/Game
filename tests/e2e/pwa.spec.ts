@@ -65,3 +65,11 @@ test('깨진 백업을 불러오면 지금 기록을 지키고 알려 준다', a
   expect(await readSave(page)).toMatchObject({ bestStage: 5, gems: 70 })
   await expect(page.getByTestId('prep')).toContainText('침실 1-6')
 })
+
+test('파일 고르기를 그만둬도 설정 창은 그대로 있다', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: '설정' }).click()
+  await page.getByLabel('백업 불러오기').dispatchEvent('cancel', { bubbles: true })
+  await page.waitForTimeout(200)
+  await expect(page.getByRole('dialog', { name: '설정' })).toBeVisible()
+})

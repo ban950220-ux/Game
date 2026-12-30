@@ -50,16 +50,19 @@ export class Store {
     }
   }
 
-  /** 백업으로 바꾼다. 지금 기록을 따로 남기지 못하면 바꾸지 않고 false를 돌려준다. */
+  /** 백업으로 바꾼다. 하나라도 저장하지 못하면 지금 기록을 그대로 두고 false를 돌려준다. */
   restore(backup: GameState): boolean {
-    if (this.checkOwner()) return false
     try {
-      this.slot?.setItem(BEFORE_IMPORT_KEY, serialize(this.state))
+      if (!this.slot || this.checkOwner()) return false
+      this.slot.setItem(BEFORE_IMPORT_KEY, serialize(this.state))
+      this.slot.setItem(SAVE_KEY, serialize(backup))
     } catch {
       return false
     }
-    this.update(() => backup)
-    return !this.saveFailed
+    this.state = this.saved = backup
+    this.saveFailed = false
+    this.notify()
+    return true
   }
 
   /** 다른 창이 게임을 가져갔으면 true */

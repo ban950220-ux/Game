@@ -26,8 +26,9 @@ export function Settings() {
     // 같은 파일을 다시 골라도 알 수 있게 비운다
     input.value = ''
     if (!file) return
-    const result = await readBackup(file)
-    if (result.ok) show({ kind: 'import', backup: result.state })
+    const result = await readBackup(file).catch(() => null)
+    if (!result) setProblem('파일을 열지 못했어요. 기기에 내려받은 뒤 다시 골라 주세요.')
+    else if (result.ok) show({ kind: 'import', backup: result.state })
     else if (result.reason === 'newer-version') setProblem('더 새로운 버전에서 만든 백업이에요. 게임을 새로고침한 뒤 다시 해 주세요.')
     else setProblem('이 게임의 백업 파일이 아니에요. 지금 기록은 그대로예요.')
   }

@@ -175,6 +175,8 @@ export interface Battle {
   xp: number
   skills: SkillState[]
   offers: CardOffer[]
+  /** 이번 판에 받은 다시 뽑기 수 */
+  rerolls: number
   rerollsLeft: number
   /** 이번 판에만 붙는 공격력, 공격 속도 배수 */
   buffs: { attack: number; speed: number }

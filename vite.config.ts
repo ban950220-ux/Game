@@ -28,7 +28,7 @@ function installable(): Plugin {
     ],
     generateBundle(_, bundle) {
       const hash = createHash('sha256')
-      const files = ['./']
+      const files: string[] = []
       for (const [name, file] of Object.entries(bundle)) {
         hash.update(name).update(file.type === 'chunk' ? file.code : file.source)
         // 요즘 브라우저는 woff2만 쓴다. 같은 글꼴의 옛 형식까지 받아 두지 않는다
@@ -38,8 +38,12 @@ function installable(): Plugin {
         hash.update(readFileSync(`public/${name}`))
         files.push(name)
       }
+      const html = bundle['index.html']
+      if (html?.type !== 'asset') throw new Error('index.html이 없다')
+      const entries = files.filter((name) => String(html.source).includes(name) && name.startsWith('assets/'))
+      if (entries.length === 0) throw new Error('첫 화면이 부르는 파일을 찾지 못했다')
       const source = readFileSync('src/sw.js', 'utf8')
-      const values = `const VERSION = '${hash.digest('hex').slice(0, 12)}'\nconst FILES = ${JSON.stringify(files)}\n`
+      const values = `const VERSION = '${hash.digest('hex').slice(0, 12)}'\nconst ENTRIES = ${JSON.stringify(entries)}\nconst FILES = ${JSON.stringify(files)}\n`
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: values + source })
     },
   }

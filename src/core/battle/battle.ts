@@ -43,6 +43,7 @@ export function createBattle(input: BattleInput): Battle {
     xp: 0,
     skills: [],
     offers: [],
+    rerolls: input.rerolls,
     rerollsLeft: input.rerolls,
     buffs: { attack: 1, speed: 1 },
   }
@@ -56,6 +57,8 @@ export function applyStats(b: Battle, input: BattleInput): void {
   }
   b.wallHp *= input.wallHp / b.wallMaxHp
   b.wallMaxHp = input.wallHp
+  b.rerollsLeft = Math.max(0, b.rerollsLeft + input.rerolls - b.rerolls)
+  b.rerolls = input.rerolls
 }
 
 /** 1/30초 진행한다. 진행 중일 때만 움직인다. */

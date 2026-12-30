@@ -156,6 +156,18 @@ test('날짜 기록은 최근 60일만 남긴다', () => {
   expect(s.gems).toBe(8000)
 })
 
+test('기록이 꽉 찬 뒤 시계를 한참 뒤로 돌려도 보석을 거듭 받을 수 없다', () => {
+  let s = game()
+  for (let d = 0; d < 60; d++) {
+    s = checkMission(s, 'walk', 'today', new Date(Date.UTC(2027, 0, 1 + d)).toISOString().slice(0, 10))
+  }
+  // 남아 있는 가장 오래된 날보다 앞이면 이미 받았는지 알 수 없다
+  expect(checkMission(s, 'walk', 'today', '2026-06-01')).toBe(s)
+  // 남아 있는 날과 새 날은 그대로 받는다
+  expect(checkMission(s, 'read', 'today', '2027-01-01').gems).toBe(s.gems + 100)
+  expect(checkMission(s, 'read', 'today', '2027-06-01').gems).toBe(s.gems + 100)
+})
+
 test('보석 100개로 방치 몇 시간치를 받고, 모자라면 그대로다', () => {
   expect(buyIdle(game({ gems: 100 }))).toMatchObject({ gems: 0, gold: Math.floor(idleRate(1) * 3600 * IDLE.buyHours) })
   const poor = game({ gems: 99 })

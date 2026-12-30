@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks'
+import { dayKey, missionsDone } from '../../core/missions'
 import { BUFF_TEXT, type BuffKind, type MissionDef } from '../../data/missions'
 import { Dialog } from '../Dialog'
 import { useGame } from '../game-context'
@@ -29,11 +30,12 @@ export function MissionForm() {
 }
 
 export function ConfirmRemove({ mission }: { mission: MissionDef }) {
-  const { dispatch, show } = useGame()
+  const { state, at, dispatch, show } = useGame()
+  const active = missionsDone(state, 'today', dayKey(at.now, at.tz)).includes(mission.id)
   const close = () => show(null)
   return (
     <Dialog title={`'${mission.name}' 지우기`} onClose={close}>
-      <p>미션 목록에서 지워요. 이미 받은 보석과 발도장은 그대로 남아요.</p>
+      <p>미션 목록에서 지워요. 이미 받은 보석과 발도장은 그대로 남아요.{active && ' 오늘 받고 있는 효과는 바로 사라져요.'}</p>
       <div class="pair-buttons">
         <button onClick={close}>취소</button>
         <button class="gold" onClick={() => { dispatch({ type: 'remove-mission', id: mission.id }); close() }}>지우기</button>
