@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-single/
+.wrangler/
 test-results/
 playwright-report/
 .superpowers/
