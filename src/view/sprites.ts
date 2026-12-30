@@ -42,6 +42,7 @@ const SCAN = 128
 
 /** SVG는 매번 그리면 느리므로, 쓸 크기로 한 번 그려 두고 다시 쓴다. 투명한 가장자리는 잘라 둔다. */
 export class SpriteBank {
+  private readonly ratios = new Map<string, number>()
   private readonly boxes = new Map<string, Box>()
   private readonly cache = new Map<string, HTMLCanvasElement>()
 
@@ -80,9 +81,15 @@ export class SpriteBank {
     return image
   }
 
+  /** 폭이 1일 때의 높이 */
   private ratio(name: string): number {
-    const { naturalWidth, naturalHeight } = this.image(name)
-    return naturalHeight / naturalWidth
+    let ratio = this.ratios.get(name)
+    if (ratio === undefined) {
+      const { naturalWidth, naturalHeight } = this.image(name)
+      ratio = naturalHeight / naturalWidth
+      this.ratios.set(name, ratio)
+    }
+    return ratio
   }
 
   private box(name: string): Box {

@@ -214,7 +214,7 @@ export class BattleView {
     this.drawCushions(ctx, scene)
     if (napping) this.drawDog(ctx, b, scene)
     if (b.status === 'running' || b.status === 'choosing') for (const s of b.shots) drawShot(ctx, s, lead, this.at)
-    for (const f of this.fx) this.drawFx(ctx, f, now)
+    for (const f of this.fx) this.drawFx(ctx, f, now, scale)
     this.drawCallouts(ctx, b, now)
     const shown = now - this.banner.at
     if (shown < 1.6) {
@@ -470,7 +470,7 @@ export class BattleView {
     }
   }
 
-  private drawFx(ctx: CanvasRenderingContext2D, f: Fx, now: number): void {
+  private drawFx(ctx: CanvasRenderingContext2D, f: Fx, now: number, scale: number): void {
     const t = (now - f.at) / LIFE[f.kind]
     ctx.globalAlpha = Math.max(0, Math.min(1, (1 - t) * 2))
     switch (f.kind) {
@@ -518,13 +518,15 @@ export class BattleView {
       case 'message': {
         const y = f.y + (this.at.cushionTop - f.y) * t
         ctx.globalAlpha = 1
-        ctx.fillStyle = '#e5484d'
-        ctx.strokeStyle = INK
-        ctx.lineWidth = 2.5
-        circle(ctx, f.x, y, 8)
-        ctx.fill()
-        ctx.stroke()
-        label(ctx, '!', f.x, y + 5, 14, '#ffffff', 0)
+        this.stamp(ctx, 'message', f.x - 10, y - 10, 20, 20, scale, (c) => {
+          c.fillStyle = '#e5484d'
+          c.strokeStyle = INK
+          c.lineWidth = 2.5
+          circle(c, 10, 10, 8)
+          c.fill()
+          c.stroke()
+          label(c, '!', 10, 15, 14, '#ffffff', 0)
+        })
         break
       }
     }

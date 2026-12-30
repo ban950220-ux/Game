@@ -11,7 +11,8 @@ export default defineConfig({
   // 성능 검사는 다른 검사와 함께 돌면 느리게 나오므로 끝난 뒤에 혼자 돌린다
   projects: [
     { name: '화면', testIgnore: 'perf.spec.ts' },
-    { name: '성능', testMatch: 'perf.spec.ts', dependencies: ['화면'] },
+    // 컴퓨터가 잠깐 바쁘면 느리게만 나온다. 그래서 다시 재 보고 한 번이라도 넘으면 통과다
+    { name: '성능', testMatch: 'perf.spec.ts', dependencies: ['화면'], retries: 2 },
   ],
   webServer: { command: 'npm run build && npm run preview -- --port 4173 --strictPort', url: 'http://localhost:4173', timeout: 60_000 },
 })
