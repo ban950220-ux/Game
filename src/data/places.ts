@@ -1,5 +1,6 @@
 import type { BossId, EnemyKind } from '../core/battle/types'
 import type { Element } from '../core/types'
+import type { WAVE } from './balance'
 
 export type PlaceId = 'bedroom' | 'kitchen' | 'living'
 
@@ -7,7 +8,7 @@ export interface PlaceDef {
   name: string
   enemies: EnemyKind[]
   /** 메인 보스가 없는 마지막 웨이브에 떼로 몰려오는 적 */
-  horde: EnemyKind
+  horde: keyof typeof WAVE.hordeShare
   /** 5번째와 10번째 스테이지의 보스. 어려움에서는 속성이 바뀐다 */
   bosses: { id: BossId; element: Element }[]
 }

@@ -79,7 +79,7 @@ function planWave(b: Battle): QueuedSpawn[] {
     budget -= toughness(kind) * ENEMIES[kind].pack
   }
   if (isLast) {
-    const rest = budget * (1 - WAVE.lastDustShare)
+    const rest = budget * (1 - WAVE.hordeShare[horde])
     while (budget > rest) add(horde)
   }
   while (budget > 0) add(rng.weighted(enemies.map((k) => [k, ENEMIES[k].weight] as const)))

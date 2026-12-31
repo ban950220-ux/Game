@@ -54,8 +54,8 @@ export const WAVE = {
   midBossWave: 5,
   midBossBudget: 0.5,
   lastBudget: 1.7,
-  /** 마지막 웨이브에서 먼지 뭉치 떼가 차지하는 몫 */
-  lastDustShare: 0.5,
+  /** 마지막 웨이브에서 떼가 차지하는 몫. 멀리서 멈춰 때리는 벌레는 몰리면 더 버거워서 적게 온다 */
+  hordeShare: { dust: 0.5, bug: 0.4 },
 }
 
 export const ENEMY_HP = { base: 56, perStage: 1.22, perWave: 0.12 }
@@ -264,7 +264,7 @@ export const COST = { base: 18_000, fullPriceAt: 18, growth: 1.109, steadyFrom: 
 export const IDLE = { base: 1.5, perStage: 1.22, maxHours: 24, buyGems: 100, buyHours: 6 }
 
 /** 이기면 방치 winMinutes분치, 지면 그 lossShare만큼에서 도달한 웨이브 비율로 받는다 */
-export const REWARD = { winMinutes: 30, lossShare: 0.6 }
+export const REWARD = { winMinutes: 30, lossShare: 0.8 }
 
 export const REROLLS = 2
 
