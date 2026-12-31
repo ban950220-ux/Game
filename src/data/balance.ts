@@ -63,6 +63,8 @@ export const WAVE = {
   hordeShare: { dust: 0.5, bug: 0.4, delivery: 0.4 },
 }
 
+/** 난이도. 모든 적의 체력과 공격력에 곱한다. 1.3이면 우리 편이 30% 더 세야 같은 판을 이긴다 */
+export const DIFFICULTY = 1.3
 export const ENEMY_HP = { base: 56, perStage: 1.22, perWave: 0.12 }
 export const ENEMY_DAMAGE = { perStage: 1.2 }
 export const MID_BOSS = { hp: 12, damage: 4, speed: 0.7, size: 2, xp: 20 }

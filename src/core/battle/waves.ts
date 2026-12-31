@@ -1,4 +1,4 @@
-import { BOSS_ACT, COMBAT, ENEMY_DAMAGE, ENEMY_HP, FIELD, MAIN_BOSS, MID_BOSS, WAVE } from '../../data/balance'
+import { BOSS_ACT, COMBAT, DIFFICULTY, ENEMY_DAMAGE, ENEMY_HP, FIELD, MAIN_BOSS, MID_BOSS, WAVE } from '../../data/balance'
 import { ENEMIES, guardRate, toughness } from '../../data/enemies'
 import { PLACES } from '../../data/places'
 import { placeAt } from '../stage'
@@ -14,7 +14,7 @@ export function spawnEnemy(
   const stage = b.plan.stage - 1
   // 보스의 체력은 종류와 상관없이 같다. 쿠션이 막는 몫은 미리 뺀다
   const rate = boss ? boss.hp / guardRate(o.kind) : def.hp
-  const hp = ENEMY_HP.base * ENEMY_HP.perStage ** stage * (1 + ENEMY_HP.perWave * (b.wave - 1)) * rate
+  const hp = DIFFICULTY * ENEMY_HP.base * ENEMY_HP.perStage ** stage * (1 + ENEMY_HP.perWave * (b.wave - 1)) * rate
   const enemy: Enemy = {
     id: b.nextId++,
     kind: o.kind,
@@ -28,7 +28,7 @@ export function spawnEnemy(
     maxHp: hp,
     baseHp: hp,
     speed: def.speed * (boss?.speed ?? 1),
-    damage: def.damage * COMBAT.enemyAttackEvery * ENEMY_DAMAGE.perStage ** stage * (boss?.damage ?? 1),
+    damage: DIFFICULTY * def.damage * COMBAT.enemyAttackEvery * ENEMY_DAMAGE.perStage ** stage * (boss?.damage ?? 1),
     radius: o.role === 'mainBoss' ? MAIN_BOSS.radius : def.radius * (o.role === 'midBoss' ? MID_BOSS.size : 1),
     age: 0,
     attackIn: COMBAT.enemyAttackEvery,

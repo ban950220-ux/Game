@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { createBattle } from '../../../src/core/battle/battle'
 import type { BattleInput } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
-import { ENEMY, ENEMY_HP } from '../../../src/data/balance'
+import { COMBAT, DIFFICULTY, ENEMY, ENEMY_HP, MAIN_BOSS } from '../../../src/data/balance'
 import { ENEMIES } from '../../../src/data/enemies'
 import { PLACES } from '../../../src/data/places'
 import { emptyField, HUGE, makeInput, makePlan, makeUnit, playToEnd, run } from '../../helpers'
@@ -169,11 +169,21 @@ test('스테이지와 웨이브가 오르면 적 체력이 는다', () => {
     b.wave = wave
     return spawnEnemy(b, { kind: 'dust', element: 'fire' }).maxHp
   }
-  expect(hpAt(1, 1)).toBeCloseTo(ENEMY_HP.base * ENEMY.dust.hp)
+  expect(hpAt(1, 1)).toBeCloseTo(DIFFICULTY * ENEMY_HP.base * ENEMY.dust.hp)
   expect(hpAt(2, 1) / hpAt(1, 1)).toBeCloseTo(ENEMY_HP.perStage)
   expect(hpAt(1, 10) / hpAt(1, 1)).toBeCloseTo(1 + 9 * ENEMY_HP.perWave)
 })
 
 test('강아지 혼자여도 판이 끝까지 진행된다', () => {
   expect(['won', 'lost']).toContain(playToEnd(makeInput({ units: ['dog'] })).battle.status)
+})
+
+test('난이도는 모든 적과 보스의 체력과 공격력에 똑같이 곱한다', () => {
+  const b = emptyField()
+  const dust = spawnEnemy(b, { kind: 'dust', element: 'wood' })
+  expect(dust.maxHp).toBeCloseTo(DIFFICULTY * ENEMY_HP.base * ENEMY.dust.hp)
+  expect(dust.damage).toBeCloseTo(DIFFICULTY * ENEMY.dust.damage * COMBAT.enemyAttackEvery)
+  const boss = spawnEnemy(b, { kind: 'dust', element: 'wood', role: 'mainBoss', boss: 'five-more-minutes' })
+  expect(boss.maxHp).toBeCloseTo(DIFFICULTY * ENEMY_HP.base * MAIN_BOSS.hp)
+  expect(boss.damage).toBeCloseTo(dust.damage * MAIN_BOSS.damage)
 })

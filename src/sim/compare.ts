@@ -5,7 +5,7 @@ import { itemBonus } from '../core/items'
 import { createRng } from '../core/rng'
 import { rollStage } from '../core/stage'
 import type { CompanionId } from '../core/types'
-import { ENEMY_DAMAGE, ENEMY_HP, UNIT, WAVE } from '../data/balance'
+import { DIFFICULTY, ENEMY_DAMAGE, ENEMY_HP, UNIT, WAVE } from '../data/balance'
 import { UNITS, unlockedSkills } from '../data/companions'
 import { ELEMENT_IDS } from '../data/elements'
 import { ITEMS, type ItemKind } from '../data/items'
@@ -36,8 +36,8 @@ export function compare({ stage, team, power, seeds, level = 40, star = 3, item,
   for (let seed = 1; seed <= seeds; seed++) {
     const rolled = rollStage(stage, createRng(seed))
     const plan: StagePlan = boss ? { ...rolled, mainBoss: { id: boss, element: createRng(seed + 1e6).pick(ELEMENT_IDS) } } : rolled
-    const units = unitsAt(team, power * ENEMY_HP.perStage ** (stage - 1), level, star)
-    const input: BattleInput = { seed, plan, units, rerolls: 2, wallHp: 60 * power * ENEMY_DAMAGE.perStage ** (stage - 1) }
+    const units = unitsAt(team, DIFFICULTY * power * ENEMY_HP.perStage ** (stage - 1), level, star)
+    const input: BattleInput = { seed, plan, units, rerolls: 2, wallHp: 60 * DIFFICULTY * power * ENEMY_DAMAGE.perStage ** (stage - 1) }
     if (item) wear(input, item)
     const b = createBattle(input)
     while (b.status === 'running' || b.status === 'choosing') {
