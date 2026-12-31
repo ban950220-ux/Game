@@ -20,7 +20,7 @@ export function spawnEnemy(
     kind: o.kind,
     role: o.role ?? 'normal',
     boss: o.boss ?? null,
-    revived: false,
+    acts: 0,
     element: o.element,
     x: o.x ?? FIELD.width / 2,
     y: o.y ?? FIELD.spawnY,
@@ -37,17 +37,6 @@ export function spawnEnemy(
   }
   b.enemies.push(enemy)
   return enemy
-}
-
-/** '뜨끈한 이불 대왕'은 살아 있는 동안 먼지 뭉치를 계속 부른다. */
-export function summonDust(b: Battle, dt: number): void {
-  for (const boss of b.enemies.filter((e) => e.boss === 'warm-blanket-king')) {
-    if (Math.floor(boss.age / MAIN_BOSS.summonEvery) === Math.floor((boss.age - dt) / MAIN_BOSS.summonEvery)) continue
-    for (let i = 0; i < MAIN_BOSS.summonCount; i++) {
-      const side = i - (MAIN_BOSS.summonCount - 1) / 2
-      spawnEnemy(b, { kind: 'dust', element: boss.element, x: clampX(boss.x + side * boss.radius), y: boss.y + boss.radius * 0.6 })
-    }
-  }
 }
 
 /** 때가 됐으면 다음 웨이브를 시작하고, 차례가 된 적을 내보낸다. */

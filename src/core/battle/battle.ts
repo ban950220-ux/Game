@@ -3,11 +3,11 @@ import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
 import { applyStatus, damageEnemy, distance, inField, isDisabled, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
-import { hasteFactor, hasteSources, splitOnDeath } from './foes'
+import { actBosses, bossPace, hasteFactor, hasteSources, splitOnDeath } from './foes'
 import { updateSkills, updateZones } from './skills'
 import { burstOnKill, cheerSpeed, healWall, holdWall, wardFactor } from './specials'
 import type { Battle, BattleEvent, BattleInput, Enemy, UnitState } from './types'
-import { summonDust, updateWaves } from './waves'
+import { updateWaves } from './waves'
 
 /** 전투는 항상 이 간격으로만 진행한다. */
 export const STEPS_PER_SEC = 30
@@ -69,7 +69,7 @@ export function step(b: Battle): BattleEvent[] {
   b.time += DT
   updateWaves(b, events)
   moveEnemies(b, events)
-  summonDust(b, DT)
+  actBosses(b, DT, events)
   if (b.wallHp <= 0 && !holdWall(b, events)) {
     b.wallHp = 0
     b.status = 'lost'
@@ -104,7 +104,7 @@ function moveEnemies(b: Battle, events: BattleEvent[]): void {
 
     if (isDisabled(e)) continue
     const stopY = def.stopY ?? FIELD.wallY
-    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * hasteFactor(ghosts, e) * wardFactor(b, e) * DT)
+    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * bossPace(e) * hasteFactor(ghosts, e) * wardFactor(b, e) * DT)
     if (e.y < stopY) continue
     e.attackIn -= DT
     if (e.attackIn > 0) continue
@@ -200,8 +200,8 @@ function removeDead(b: Battle, events: BattleEvent[]): void {
   if (dead.length === 0) return
   b.enemies = b.enemies.filter((e) => {
     if (!dead.includes(e)) return true
-    if (e.boss === 'five-more-minutes' && !e.revived) {
-      e.revived = true
+    if (e.boss === 'five-more-minutes' && e.acts === 0) {
+      e.acts++
       e.hp = e.maxHp * MAIN_BOSS.revive
       e.statuses = []
       events.push({ type: 'revive', enemyId: e.id, x: e.x, y: e.y })

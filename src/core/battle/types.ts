@@ -55,8 +55,8 @@ export interface Enemy {
   role: EnemyRole
   /** 메인 보스일 때만 */
   boss: BossId | null
-  /** '5분만 더'가 이미 다시 일어났는지 */
-  revived: boolean
+  /** 횟수가 정해진 움직임을 몇 번 했는지(다시 일어나기, 접시 쏟기, 되감기) */
+  acts: number
   element: Element
   x: number
   y: number
@@ -193,6 +193,8 @@ export type BattleEvent =
   | { type: 'hit'; enemyId: number; unit: UnitId; damage: number; crit: boolean; multiplier: number; x: number; y: number }
   | { type: 'kill'; enemyId: number; kind: EnemyKind; role: EnemyRole; x: number; y: number }
   | { type: 'revive'; enemyId: number; x: number; y: number }
+  /** 접시 쏟기, 돌진 예고, 되감기, 쿠션 세우기 */
+  | { type: 'boss-act'; enemyId: number; boss: BossId; x: number; y: number }
   | { type: 'wall-hit'; enemyId: number; damage: number; x: number; y: number }
   | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[] }
   /** 특수 스킬이 작동했다 */

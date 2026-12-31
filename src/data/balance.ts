@@ -62,6 +62,17 @@ export const MAIN_BOSS = {
   every: 5, hp: 18, damage: 6, speed: 0.6, radius: 58, xp: 30, budget: 0.5,
   revive: 0.5, summonEvery: 6, summonCount: 3,
 }
+/** 보스마다 다른 움직임. 시간은 초 */
+export const BOSS_ACT = {
+  /** 남은 체력이 at을 지날 때마다 접시 plates장을 쏟는다 */
+  later: { at: [0.75, 0.5, 0.25], plates: 3 },
+  /** every마다 warn 동안 멈췄다가 dash 동안 pace배로 달려든다 */
+  rider: { every: 8, warn: 1, dash: 1.2, pace: 8 },
+  /** every마다 최대 체력의 heal만큼, max번까지 되찾는다 */
+  episode: { every: 8, heal: 0.08, max: 3 },
+  /** 쿠션을 down 동안 내리고 up 동안 세운다 */
+  sofa: { down: 5, up: 4 },
+}
 /** 보스가 있는 스테이지를 통과하면 받는 조각 */
 export const BOSS_SHARDS = { mid: 1, main: 5 }
 /** 보스는 얼리기, 기절, 느려짐, 밀치기를 이만큼만 받는다 */
