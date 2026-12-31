@@ -79,7 +79,7 @@ export const BOSS_ACT = {
   /** 화면에 들어온 뒤 every초를 하루로 쳐서, 날마다 받는 피해의 비율 */
   days: { every: 10, rate: [0.35, 0.6, 0.85, 1.3] },
   /** every마다 동료 하나를 warn 뒤에 nap초 동안 재운다 */
-  tome: { every: 8, warn: 1.2, nap: 3.5 },
+  tome: { every: 7, warn: 1.2, nap: 4 },
   /** stopY에서 멈춰 every마다 번개를 친다. warn 동안 떨어질 자리를 보여 주고, 방어선을 한 번 때릴 때의 power배로 때린다 */
   rain: { stopY: 170, every: 3, warn: 1, power: 1.6 },
   /** 남은 체력이 at을 지날 때마다 부르기, 이불, 달려들기로 넘어간다 */
@@ -108,14 +108,14 @@ export const ENEMY = {
   /** every초마다 radius 안의 다른 적에게 제 체력의 value만큼 채워 준다 */
   dozy: { hp: 2, speed: 15, damage: 1, radius: 21, pack: 1, xp: 4, weight: 1.5, mend: { every: 4, radius: 95, value: 0.25 } },
   /** 짝이 쓰러지면 anger배로 빨라진다 */
-  shoe: { hp: 1.3, speed: 20, damage: 1.1, radius: 19, pack: 2, xp: 2, weight: 3, anger: 2 },
+  shoe: { hp: 1.45, speed: 21, damage: 1.4, radius: 19, pack: 2, xp: 2, weight: 3, anger: 2.4 },
   /** 처음 blocks번은 세기와 상관없이 튕겨 낸다. 중간 보스는 midBlocks번 */
-  umbrella: { hp: 1.7, speed: 17, damage: 1.3, radius: 21, pack: 1, xp: 4, weight: 2.5, blocks: 4, midBlocks: 12 },
+  umbrella: { hp: 1.95, speed: 17, damage: 1.3, radius: 21, pack: 1, xp: 4, weight: 3, blocks: 5, midBlocks: 16 },
 }
 /** 쿠션이 막는 동안 받는 피해의 비율 */
 export const GUARD = 0.5
 /** 튕겨 내기 한 번을 체력으로 친 값. 한 웨이브의 양을 맞출 때 쓴다 */
-export const BLOCK_WORTH = 0.15
+export const BLOCK_WORTH = 0.08
 
 /** 한 장소의 스테이지 수 */
 export const PLACE_STAGES = 10

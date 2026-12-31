@@ -319,3 +319,27 @@ def entry(r, h=460, rugy=205, left=0, cols=7):
         r.push(x, y, k, -14 if x < 200 else 12); r.shape(ell(0, 7, 13, 11), '#8a4f2c', flat=True)
         for a, b in ((-14, -5), (-5, -13), (6, -13), (15, -5)): r.shape(ell(a, b, 5, 6), '#8a4f2c', flat=True)
         r.pop()
+
+
+def front_door(r):
+    """집을 다 되찾은 날의 현관(420x300): 문이 열려 있고 바깥이 맑다"""
+    r.shape("M0,0 l420,0 l0,300 l-420,0 Z", '#efe3cf', flat=True)
+    for x in range(20, 420, 40): r.shape(f"M{x},0 l14,0 l0,210 l-14,0 Z", '#e7d8bf', flat=True)
+    r.shape("M0,206 l420,0 l0,94 l-420,0 Z", '#d9d3e3', flat=True)
+    for i in range(-3, 18): r.line(f"M{210 + (i - 7) * 26},206 L{210 + (i - 7) * 44},300", '#b4aac4', 2.4)
+    for y in (222, 246, 278): r.line(f"M0,{y} l420,0", '#b4aac4', 2.4)
+    r.line("M0,206 l126,0 M294,206 l126,0", INK, 4)
+    # 문 너머
+    r.shape("M126,22 l168,0 l0,186 l-168,0 Z", '#9fdcff', flat=True)
+    r.shape(ell(252, 60, 21, 21), '#ffe45c', sw=4)
+    for x, y, k in ((160, 66, 1), (212, 46, .7)): r.push(x, y, k); r.shape("M-24,10 C-34,10 -34,-6 -20,-6 C-18,-20 6,-20 10,-8 C24,-10 28,10 14,10 Z", '#ffffff', flat=True); r.pop()
+    r.shape("M126,140 C160,116 200,128 226,138 C256,118 280,122 294,132 L294,208 L126,208 Z", '#7cc96a', flat=True)
+    r.shape("M196,208 C200,178 222,164 214,136 L226,136 C240,166 238,184 252,208 Z", '#f2d9a6', flat=True)
+    r.line("M156,150 L156,122", '#8a5a3c', 7); r.shape(ell(156, 106, 21, 23), '#4fa35a', sw=4)
+    for x, y in ((180, 176), (144, 190), (272, 170)): r.shape(ell(x, y, 5, 5), '#ff9ac0', sw=2.6); r.shape(ell(x, y, 1.8, 1.8), '#ffe45c', flat=True)
+    # 문틀과 안쪽으로 열린 문
+    r.line("M126,208 L126,22 L294,22 L294,208", INK, 17); r.line("M126,206 L126,22 L294,22 L294,206", '#b5763c', 9)
+    r.shape("M300,14 L372,-10 L372,248 L300,208 Z", '#d9824a'); r.shape("M314,36 L358,22 L358,108 L314,106 Z", '#b5683a', sw=4); r.shape("M314,124 L358,128 L358,216 L314,190 Z", '#b5683a', sw=4); r.shape(ell(310, 118, 6, 7), '#ffd34d', sw=4)
+    # 햇빛과 발 매트
+    r.shape("M134,208 L288,208 L330,300 L92,300 Z", '#fff3c4', flat=True, op=.6)
+    r.shape("M136,236 L284,236 L306,286 L114,286 Z", '#a8643c'); r.shape("M148,243 L273,243 L289,279 L131,279 Z", '#c98a55', flat=True)

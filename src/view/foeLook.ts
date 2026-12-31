@@ -45,18 +45,37 @@ export const lookOf = (e: Enemy): Look => (e.boss ? BOSS_LOOK[e.boss] : ENEMY_LO
 
 /** 지금 모습의 그림 이름. 쿠션이 있는 적은 막는 동안의 그림이 따로 있다. */
 export function foeSprite(e: Enemy): string {
-  const variant = e.boss === 'cozy-sofa' ? (isGuarded(e) ? '-guard' : '')
-    : !e.boss && e.kind === 'potato' && !isGuarded(e) ? '-bare' : ''
+  const variant = e.boss ? bossVariant(e)
+    : e.kind === 'potato' && !isGuarded(e) ? '-bare'
+    : e.kind === 'umbrella' && e.blocks === 0 ? '-flipped' : ''
   return `${e.boss ?? e.kind}${variant}-${e.element}`
+}
+
+function bossVariant(e: Enemy): string {
+  switch (e.boss) {
+    case 'cozy-sofa': return isGuarded(e) ? '-guard' : ''
+    case 'three-days': return e.acts > 0 ? `-${e.acts}` : ''
+    case 'lazy-king': return ['', '-guard', '-rush'][e.acts]!
+    default: return ''
+  }
 }
 
 export const roomSprite = (place: PlaceId, tall: boolean) => (tall ? `${place}-tall` : place)
 
-/** 보스가 움직일 때 하는 말 */
-export const BOSS_LINES: Partial<Record<BossId, string>> = {
+/** 보스가 움직일 때 하는 말. 여럿이면 지금까지 움직인 횟수에 맞는 말을 한다 */
+const BOSS_LINES: Partial<Record<BossId, string | string[]>> = {
   'five-more-minutes': '5분만 더...',
   'do-it-later': '이따 할게!',
   'night-rider': '부릉부릉!',
   'one-more-episode': '되감기!',
   'cozy-sofa': '쿠션 방패!',
+  'three-days': ['', '하루 했다!', '이틀이면 됐지...', '사흘은 무리야...'],
+  'sleepy-tome': '하아암~',
+  'rainy-day': '우르릉!',
+  'lazy-king': ['', '이불 밖은 위험해', '귀찮게 하지 마!'],
+}
+
+export function bossLine(boss: BossId, acts: number): string {
+  const line = BOSS_LINES[boss] ?? ''
+  return typeof line === 'string' ? line : line[acts]!
 }

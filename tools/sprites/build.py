@@ -137,6 +137,9 @@ def main():
         draw(floor, 460, None)
         (ASSETS / 'floors').mkdir(exist_ok=True)
         (ASSETS / 'floors' / f'{name}.svg').write_text(wrap(floor, width, 460))
+    scene = Vec()
+    p.front_door(scene)
+    files['front-door'] = wrap(scene, 420, 300)
     for name, text in files.items():
         (OUT / f'{name}.svg').write_text(text)
     print(f'{len(files)}개, {sum(map(len, files.values())) // 1024}KB')

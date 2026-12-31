@@ -55,6 +55,42 @@ export function paintBubble(ctx: Ctx, e: Enemy, y: number): void {
   ctx.stroke()
 }
 
+/** 만화처럼 불끈 솟은 화 표시 */
+export function paintAnger(ctx: Ctx, x: number, y: number, r: number): void {
+  for (const [color, width] of [['#2c1d3a', 6], ['#ff5a5f', 3]] as const) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4
+      const at = (turn: number, far: number) => [x + Math.cos(a + turn) * r * far, y + Math.sin(a + turn) * r * far] as const
+      ctx.moveTo(...at(-0.55, 1))
+      ctx.quadraticCurveTo(...at(0, 0.25), ...at(0.55, 1))
+    }
+    ctx.stroke()
+  }
+}
+
+/** 먹구름에서 방어선으로 떨어지는 번개 */
+export function paintBolt(ctx: Ctx, x: number, y: number, toX: number, toY: number): void {
+  const line = () => {
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    for (let i = 1; i < 5; i++) {
+      const t = i / 5
+      ctx.lineTo(x + (toX - x) * t + (i % 2 ? 16 : -16), y + (toY - y) * t)
+    }
+    ctx.lineTo(toX, toY)
+  }
+  for (const [color, width] of [['#2c1d3a', 15], ['#ffd34d', 9], ['#fffbe0', 3.5]] as const) {
+    line()
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.stroke()
+  }
+}
+
 /** 방어선에서 위로 밀려가는 물결. y는 물마루의 높이 */
 export function paintTide(ctx: Ctx, width: number, y: number, color: string): void {
   const crest = () => {

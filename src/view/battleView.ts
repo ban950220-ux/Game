@@ -1,5 +1,5 @@
 import { passiveTotal, speedFactor } from '../core/battle/combat'
-import { bossPace, hasteSources } from '../core/battle/foes'
+import { bossPace, dashOf, hasteSources, isAsleep } from '../core/battle/foes'
 import type { Battle, BattleEvent, Enemy, Shot, UnitState } from '../core/battle/types'
 import { placeAt } from '../core/stage'
 import type { Element, UnitId } from '../core/types'
@@ -9,9 +9,9 @@ import { ELEMENTS } from '../data/elements'
 import { BOSSES, ENEMIES } from '../data/enemies'
 import { SPECIALS } from '../data/specials'
 import { formatNumber } from '../ui/format'
-import { paintBubble, paintMud, paintPuddle, paintTide } from './effects'
+import { paintAnger, paintBolt, paintBubble, paintMud, paintPuddle, paintTide } from './effects'
 import { ELEMENT_ICONS } from './elementIcons'
-import { BOSS_LINES, foeSprite, lookOf, roomSprite } from './foeLook'
+import { bossLine, foeSprite, lookOf, roomSprite } from './foeLook'
 import { dogLayers, PLUS, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites'
 
 /** 전투 그림의 기준 크기. 실제 화면에는 비율대로 늘려 그린다. */
@@ -63,7 +63,7 @@ const UNIT_SIZE: Record<UnitId, number> = {
   dog: 168, cat: 94, owl: 94, chick: 94, mole: 96, sparrow: 96, worm: 96, raccoon: 96, gorilla: 100, turtle: 98, vacuum: 98,
 }
 type Fx =
-  | { kind: 'number'; at: number; x: number; y: number; enemyId: number; damage: number; crit: boolean; multiplier: number; guarded: boolean }
+  | { kind: 'number'; at: number; x: number; y: number; enemyId: number; damage: number; crit: boolean; multiplier: number; guarded: boolean; blocked: boolean }
   | { kind: 'burst'; at: number; x: number; y: number; color: string; size: number }
   | { kind: 'ring'; at: number; x: number; y: number; color: string; size: number }
   | { kind: 'beam'; at: number; x: number; y: number; toX: number; toY: number; color: string; size: number }
@@ -71,8 +71,9 @@ type Fx =
   /** 방어선에서 to까지 밀려가는 물결 */
   | { kind: 'tide'; at: number; color: string; to: number }
   | { kind: 'message'; at: number; x: number; y: number }
+  | { kind: 'bolt'; at: number; x: number; y: number; toX: number }
 
-const LIFE: Record<Fx['kind'], number> = { number: 0.7, burst: 0.3, ring: 0.4, beam: 0.22, tint: 0.35, tide: 0.45, message: 0.45 }
+const LIFE: Record<Fx['kind'], number> = { number: 0.7, burst: 0.3, ring: 0.4, beam: 0.22, tint: 0.35, tide: 0.45, message: 0.45, bolt: 0.35 }
 /** 밀리거나 끌려간 적이 새 자리까지 미끄러지는 시간 */
 const GLIDE = 0.2
 
@@ -134,12 +135,19 @@ export class BattleView {
         case 'blast':
           this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#d9f25c', size: e.radius })
           break
-        case 'wall-hit':
+        case 'wall-hit': {
           this.biteAt.set(e.enemyId, now)
           this.wallHitAt = now
-          if (b.enemies.find((q) => q.id === e.enemyId)?.kind === 'bug') {
+          const by = b.enemies.find((q) => q.id === e.enemyId)
+          if (by?.boss === 'rainy-day') this.fx.push({ kind: 'bolt', at: now, x: by.x, y: this.at.toY(by.y) + by.radius * 0.6, toX: e.x })
+          else if (by?.kind === 'bug') {
             this.fx.push({ kind: 'message', at: now, x: e.x, y: this.at.toY(e.y) })
           }
+          break
+        }
+        case 'foe-act':
+          if (e.radius > 0) this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#7ddc8a', size: e.radius })
+          else this.fx.push({ kind: 'burst', at: now, x: e.x, y: this.at.toY(e.y), color: '#e5484d', size: 34 })
           break
         case 'skill':
           this.showSkill(b, e, now)
@@ -149,10 +157,10 @@ export class BattleView {
           break
         case 'revive':
           this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#ffd84d', size: 90 })
-          this.banner = { text: BOSS_LINES['five-more-minutes']!, at: now }
+          this.banner = { text: bossLine('five-more-minutes', 0), at: now }
           break
         case 'boss-act':
-          this.said.set(e.enemyId, { text: BOSS_LINES[e.boss]!, at: now })
+          this.said.set(e.enemyId, { text: bossLine(e.boss, b.enemies.find((q) => q.id === e.enemyId)?.acts ?? 0), at: now })
           if (e.boss === 'one-more-episode') this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#4aa3f0', size: 90 })
           break
         case 'special':
@@ -177,13 +185,14 @@ export class BattleView {
       last.crit ||= e.crit
       last.multiplier = Math.max(last.multiplier, e.multiplier)
       last.guarded &&= e.guarded
+      last.blocked &&= e.blocked
       return
     }
     // 이어지는 숫자가 겹치지 않게 번갈아 좌우로 벌린다
     this.numberSide = (this.numberSide + 1) % 3
     this.fx.push({
       kind: 'number', at: now, x: e.x + (this.numberSide - 1) * 15, y: this.at.toY(e.y) - 14 - (this.numberSide % 2) * 9,
-      enemyId: e.enemyId, damage: e.damage, crit: e.crit, multiplier: e.multiplier, guarded: e.guarded,
+      enemyId: e.enemyId, damage: e.damage, crit: e.crit, multiplier: e.multiplier, guarded: e.guarded, blocked: e.blocked,
     })
   }
 
@@ -327,6 +336,7 @@ export class BattleView {
     const name = foeSprite(e)
     const revving = bossPace(e) === 0 && !still
     if (revving) this.drawLane(ctx, e, now)
+    if (e.boss === 'rainy-day' && e.toX !== null) this.drawAim(ctx, e.toX, scale, now)
     const x = e.x + (revving && !this.calm ? Math.sin(now * 70) * 2 : 0)
     const squash = still || this.calm ? 1 : 1 + Math.sin(phase) * 0.035
     if (boss) this.standing(ctx, name, x, foot, size, scale, { squash })
@@ -347,6 +357,7 @@ export class BattleView {
       else label(ctx, BOSSES[e.boss].name, e.x, top - 14, 15, '#ffe0a8')
     }
     this.drawElement(ctx, e.element, e.x - width / 2 - 2, top - (boss ? 4.5 : 3), boss ? 11 : 7.5, scale)
+    if (e.angry) this.stamp(ctx, 'anger', e.x + e.radius * 0.7, head - 4, 22, 22, scale, (c) => paintAnger(c, 11, 11, 8))
   }
 
   /** 리모컨 유령이 적을 빠르게 하는 자리. 많으면 겹쳐서 알아보기 어려우므로 방어선에 가까운 몇만 그린다 */
@@ -370,9 +381,28 @@ export class BattleView {
     ctx.globalAlpha = 1
   }
 
-  /** 배달 대왕이 달려들 길을 미리 보여 준다. */
+  /** 비 온대의 번개가 떨어질 자리를 미리 보여 준다. */
+  private drawAim(ctx: CanvasRenderingContext2D, x: number, scale: number, now: number): void {
+    ctx.globalAlpha = this.calm ? 0.9 : 0.65 + Math.sin(now * 16) * 0.3
+    this.stamp(ctx, 'aim', x - 40, this.at.toY(FIELD.wallY) - 8, 80, 46, scale, (c) => {
+      c.translate(40, 23)
+      c.fillStyle = 'rgba(255,228,92,.35)'
+      c.strokeStyle = '#e5484d'
+      c.lineWidth = 4
+      c.setLineDash([10, 7])
+      c.beginPath()
+      c.ellipse(0, 0, 36, 19, 0, 0, Math.PI * 2)
+      c.fill()
+      c.stroke()
+      c.setLineDash([])
+      label(c, '!', 0, 9, 26, '#ffe45c', 5)
+    })
+    ctx.globalAlpha = 1
+  }
+
+  /** 달려들 길을 미리 보여 준다. */
   private drawLane(ctx: CanvasRenderingContext2D, e: Enemy, now: number): void {
-    const { pace, dash } = BOSS_ACT.rider
+    const { pace, dash } = dashOf(e)!
     const from = this.at.toY(e.y)
     const to = this.at.toY(Math.min(FIELD.wallY, e.y + e.speed * pace * dash)) + e.radius
     const w = e.radius * 1.5
@@ -526,7 +556,48 @@ export class BattleView {
     const foot = isDog && mood === 'nap' ? this.at.cushionTop + 12 : this.at.foot - (isDog ? 0 : 4) + kick * 3
     this.standing(ctx, name, u.x, foot, UNIT_SIZE[u.id], scale, { squash: breathe - kick * 0.05, tilt: isDog ? -kick * 0.03 : 0 })
     if (isDog && kick > 0.35 && b.status !== 'won' && b.status !== 'lost') star(ctx, u.x + 66, foot - 82, 13, '#ffe45c')
+    if (u.nap && b.status === 'running') this.drawNap(ctx, b, u, now)
     if (u.element && b.status === 'running') this.drawElement(ctx, u.element, u.x - (isDog ? 52 : 28), this.at.cushionTop - 8, 9, scale)
+  }
+
+  /** 하품이 보스에게서 동료에게 날아가고, 닿으면 잠든다. */
+  private drawNap(ctx: CanvasRenderingContext2D, b: Battle, u: UnitState, now: number): void {
+    const head = this.at.foot - 78
+    if (isAsleep(b, u)) {
+      ctx.fillStyle = 'rgba(44,29,58,.34)'
+      ctx.beginPath()
+      ctx.ellipse(u.x, this.at.foot - 34, 40, 44, 0, 0, Math.PI * 2)
+      ctx.fill()
+      for (let i = 0; i < 3; i++) {
+        const rise = this.calm ? i * 0.33 : (now * 0.6 + i / 3) % 1
+        ctx.globalAlpha = 1 - rise
+        label(ctx, 'Z', u.x + 14 + rise * 16, head + 8 - rise * 30, 15 + rise * 12, '#cfd8ff')
+      }
+      ctx.globalAlpha = 1
+      return
+    }
+    const by = b.enemies.find((e) => e.id === u.nap!.by)
+    if (!by) return
+    // 남은 시간이 0에 가까울수록 동료에게 다가간다
+    const near = 1 - Math.min(1, (u.nap!.from - b.time) / BOSS_ACT.tome.warn)
+    const from = this.at.toY(by.y) + by.radius * 0.3
+    ctx.fillStyle = 'rgba(169,155,232,.75)'
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 3
+    for (const [lag, r] of [[0.16, 7], [0.08, 11], [0, 17]] as const) {
+      const t = Math.max(0, near - lag)
+      circle(ctx, by.x + (u.x - by.x) * t, from + (head - from) * t, r)
+      ctx.fill()
+      ctx.stroke()
+    }
+    label(ctx, 'Z', by.x + (u.x - by.x) * near, from + (head - from) * near + 7, 19, '#ffffff', 3)
+    ctx.strokeStyle = '#a99be8'
+    ctx.lineWidth = 4
+    ctx.setLineDash([8, 7])
+    ctx.beginPath()
+    ctx.ellipse(u.x, this.at.foot - 6, 38, 13, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.setLineDash([])
   }
 
   private drawCushions(ctx: CanvasRenderingContext2D, { now, menu, scale }: Scene): void {
@@ -638,6 +709,9 @@ export class BattleView {
         break
       case 'tide':
         paintTide(ctx, VIEW.width, this.at.toY(FIELD.wallY) - t * (this.at.toY(FIELD.wallY) - this.at.toY(f.to)), f.color)
+        break
+      case 'bolt':
+        paintBolt(ctx, f.x, f.y, f.toX, this.at.toY(FIELD.wallY) + 14)
         break
       case 'message': {
         const y = f.y + (this.at.cushionTop - f.y) * t
@@ -757,6 +831,8 @@ function drawShot(ctx: CanvasRenderingContext2D, s: Shot, lead: number, at: Layo
 }
 
 function drawNumber(ctx: CanvasRenderingContext2D, f: Extract<Fx, { kind: 'number' }>, y: number, pop: number): void {
+  // 튕겨 낸 것은 숫자 대신 소리로 보여 준다
+  if (f.blocked) return label(ctx, '팅!', f.x, y, 16 * pop, '#c9e8ff')
   const [color, size] = f.crit ? ['#ff8a5c', 21] as const
     : f.multiplier > 1 && !f.guarded ? ['#ffd84d', 18] as const
     : f.multiplier < 1 || f.guarded ? ['#c9c0d8', 13] as const

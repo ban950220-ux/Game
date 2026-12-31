@@ -24,6 +24,7 @@ import { Odds } from './dialogs/Odds'
 import { Pulls } from './dialogs/Pulls'
 import { Settings } from './dialogs/Settings'
 import { Target } from './dialogs/Target'
+import { Walk } from './dialogs/Walk'
 import { GameContext, useGame, type Game as GameApi, type MenuId, type Modal } from './game-context'
 import { Gacha } from './panels/Gacha'
 import { Mission } from './panels/Mission'
@@ -171,6 +172,8 @@ export function Game({ bank, store, cloud, notice }: Props) {
       <p>강아지를 도와줄 새 친구와 장비가 들어 있어요.</p>
       <button class="main" onClick={openParcel}>뜯어 보기</button>
     </Dialog>
+  ) : state.walk === 'leaving' ? (
+    <Walk />
   ) : cloud?.shouldOffer && session.phase !== 'battle' ? (
     <CloudOffer />
   ) : null

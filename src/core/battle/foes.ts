@@ -95,8 +95,8 @@ export function splitOnDeath(b: Battle, dead: Enemy): void {
   }
 }
 
-/** 돌진하는 보스의 박자와, 그 박자를 세기 시작한 뒤로 지난 시간 */
-function dashOf(e: Enemy): (typeof BOSS_ACT.rider & { clock: number }) | null {
+/** 돌진하는 보스의 박자와, 그 박자를 세기 시작한 뒤로 지난 시간. 돌진하지 않으면 null */
+export function dashOf(e: Enemy): (typeof BOSS_ACT.rider & { clock: number }) | null {
   if (e.boss === 'night-rider') return { ...BOSS_ACT.rider, clock: e.age }
   return e.boss === 'lazy-king' && e.acts === 2 ? { ...BOSS_ACT.king.dash, clock: e.age - e.since } : null
 }
