@@ -17,7 +17,7 @@ export function Odds() {
   const met = metCompanions(state.bestStage).length
   const notes = {
     ...NOTES,
-    companion: `만난 동료 ${met}명이 같은 확률로 나와요${met < COMPANION_IDS.length ? '. 새 동료는 만난 뒤부터 나와요' : ''}`,
+    companion: `지금 나올 수 있는 동료 ${met}명이 같은 확률로 나와요${met < COMPANION_IDS.length ? '. 새 동료는 만난 뒤부터 나와요' : ''}`,
   }
   return (
     <Dialog title="확률" onClose={() => show(null)}>

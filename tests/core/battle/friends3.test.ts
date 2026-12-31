@@ -82,6 +82,19 @@ describe('모닥불 여우', () => {
     expect(ember(twice).until).toBeCloseTo(ember(once).until)
   })
 
+  test('옮겨붙은 불씨는 다시 옮겨붙지 않아서, 5성이어도 피해가 끝없이 커지지 않는다', () => {
+    const b = withSkill('fox-1', ['fox'], { star: 5 })
+    const all = [put(b, 120, 200), put(b, 200, 200), put(b, 280, 200)]
+    const total = () => all.reduce((sum, e) => sum + lost(e), 0)
+    const span = SKILL.fox1.cooldown * 5
+    run(b, span)
+    const first = total()
+    run(b, span * 4)
+    const before = total()
+    run(b, span)
+    expect((total() - before) / first).toBeLessThan(1.3)
+  })
+
   test('꼬리 불티: 방어선 앞의 적에게만 붙인다', () => {
     const b = withSkill('fox-10')
     const [near, far] = [put(b, 200, FIELD.wallY - 20), put(b, 200, 100)]
@@ -150,6 +163,18 @@ describe('선인장 고슴도치', () => {
     expect(lost(far)).toBe(0)
     run(b, 5)
     expect(lost(biter)).toBe(hurt)
+  })
+
+  test('웅크리기를 앵무새가 약하게 따라 해도 먼저 쓴 것이 약해지지 않는다', () => {
+    const taken = (units: UnitId[]) => {
+      const b = withSkill('hedgehog-10', units)
+      if (units.includes('parrot')) gainSkill(b, 'parrot-10')
+      const e = atWall(b, 1)
+      const events = run(b, SKILL.hedgehog10.seconds)
+      if (units.includes('parrot')) expect(casts(events, 'hedgehog-10')).toBeGreaterThan(1)
+      return lost(e)
+    }
+    expect(taken(['hedgehog', 'parrot'])).toBeGreaterThanOrEqual(taken(['hedgehog']))
   })
 
   test('데굴데굴: 한 줄을 갔다가 돌아오며 두 번 맞힌다', () => {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { ago, formatNumber } from '../../src/ui/format'
+import { ago, formatNumber, withObject } from '../../src/ui/format'
 
 test.each([
   [0, '0'],
@@ -17,6 +17,10 @@ test.each([
   [1.5e12, '1.5조'],
 ])('%d은 %s', (n, text) => {
   expect(formatNumber(n)).toBe(text)
+})
+
+test('받침이 있으면 을, 없으면 를을 붙인다', () => {
+  expect(['새벽 합창', '도토리 저금통', '군고구마', '물걸레 대청소'].map(withObject)).toEqual(['‘새벽 합창’을', '‘도토리 저금통’을', '‘군고구마’를', '‘물걸레 대청소’를'])
 })
 
 test('지난 시간을 가장 큰 단위 하나로 말한다', () => {

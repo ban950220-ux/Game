@@ -181,11 +181,14 @@ export function Game({ bank, store, cloud, notice }: Props) {
     <CloudOffer />
   ) : null
 
+  // 싸우다가 저절로 뜨는 장면이다. 전투를 멈추면 켜 두고 자리를 비운 동안 아무것도 하지 못한다
+  const passing = dialog?.type === Walk || dialog?.type === Greet
+
   return (
     <GameContext.Provider value={game}>
       <main class={`phone ${wide ? 'wide' : ''}`}>
         <BattleArea
-          bank={bank} wide={wide} menu={menu} paused={!!dialog}
+          bank={bank} wide={wide} menu={menu} paused={!!dialog && !passing}
           onToggle={() => setWide(!wide)} onMenu={openMenu}
         >
           {wide && picker && <div class="overlay">{picker}</div>}

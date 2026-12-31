@@ -5,6 +5,7 @@ import { LINKS } from '../../data/links'
 import { spriteUrl } from '../../view/sprites'
 import { Dialog } from '../Dialog'
 import { ElementIcon } from '../ElementIcon'
+import { withObject } from '../format'
 import { useGame } from '../game-context'
 
 /** 새 동료가 합류했을 때의 인사. 여럿이면 만난 순서대로 한 마리씩 */
@@ -21,7 +22,7 @@ export function Greet() {
       <h3>{name} <small>Lv.{state.companions[id]!.level}</small></h3>
       <p>{JOINS.find((j) => j.id === id)?.role}</p>
       {link && mate && (
-        <p class="mate"><img src={spriteUrl(mate)} alt="" />{UNITS[mate].name}와 함께 {LINK.level}레벨이 되면 링크 ‘{link.name}’를 써요</p>
+        <p class="mate"><img src={spriteUrl(mate)} alt="" />{UNITS[mate].name}와 함께 {LINK.level}레벨이 되면 링크 {withObject(link.name)} 써요</p>
       )}
       <button class="main" onClick={() => dispatch({ type: 'greeted' })}>{state.greet.length > 1 ? '다음 친구 만나기' : '반가워요'}</button>
     </Dialog>

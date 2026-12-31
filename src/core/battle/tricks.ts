@@ -51,15 +51,11 @@ export function popEmber(b: Battle, at: Enemy, ember: ActiveStatus, power: numbe
   }
 }
 
-/** 불씨를 붙인다. 이미 있으면 피해를 더하고, 터지는 때는 늦추지 않는다. */
+/** 불씨를 붙인다. 이미 있으면 피해를 더하고, 터지는 때는 늦추지 않는다. 옮겨붙은 것은 따로 쌓아야 다시 옮겨붙지 않는다. */
 export function kindle(b: Battle, e: Enemy, ember: ActiveStatus): void {
-  const old = e.statuses.find((s) => s.kind === 'ember')
-  if (!old) {
-    e.statuses.push(ember)
-    return
-  }
-  old.value += ember.value
-  old.spread &&= ember.spread
+  const old = e.statuses.find((s) => s.kind === 'ember' && !!s.spread === !!ember.spread)
+  if (old) old.value += ember.value
+  else e.statuses.push(ember)
 }
 
 export const hasEmber = (e: Enemy) => e.statuses.some((s) => s.kind === 'ember')
@@ -75,6 +71,12 @@ export function popAll(b: Battle, e: Enemy, power: number, events: BattleEvent[]
 /** 부채질. 지금 붙어 있는 것만 터뜨린다(터지며 옮겨붙은 것은 남는다). */
 export function castFan(b: Battle, power: number, events: BattleEvent[]): void {
   for (const e of b.enemies.filter((e) => onScreen(e) && hasEmber(e))) popAll(b, e, power, events)
+}
+
+/** 웅크린다. 이미 웅크리고 있으면 센 쪽을 남겨서, 약하게 따라 해도 약해지지 않는다. */
+export function raiseThorns(b: Battle, power: number, seconds: number): void {
+  const now = b.time < b.thorns.until ? b.thorns.power : 0
+  b.thorns = { until: Math.max(b.thorns.until, b.time + seconds), power: Math.max(now, power) }
 }
 
 /** 방어선을 때린 적이 되맞는다. */

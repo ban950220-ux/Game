@@ -345,9 +345,14 @@ describe('새 버전이 항목을 더했을 때', () => {
     const a = device()
     const { version: _, walk: __, greet: ___, ...rest } = { ...newGame(now, 1), bestStage: 24, ...over }
     const save = { ...rest, version: 2 }
-    a.data['guard-dog'] = JSON.stringify(save)
-    a.data[CLOUD_KEY] = JSON.stringify({ code, rev: 1, savedAt: now, synced: progressMark(save as any), tried: [] })
-    return { save, open: a.open }
+    const linked = { code, rev: 1, savedAt: now, synced: progressMark(save as any), tried: [] as string[] }
+    /** 옛 버전으로 더 진행해 기기에 저장한 것 */
+    const keep = (later: object, over = {}) => {
+      a.data['guard-dog'] = JSON.stringify(later)
+      a.data[CLOUD_KEY] = JSON.stringify({ ...linked, ...over })
+    }
+    keep(save)
+    return { save, keep, open: a.open }
   }
   async function oldServer(save: object, code: string) {
     const res = await send('/api/saves', { method: 'POST', body: JSON.stringify(save), headers: { Authorization: `Bearer ${code}` } })
@@ -377,6 +382,59 @@ describe('새 버전이 항목을 더했을 때', () => {
     await b.cloud.check()
     expect(b.cloud.conflict).toBeNull()
     expect(b.store.state.bestStage).toBe(26)
+  })
+
+  test('한 기기가 새 버전을 열어 보기만 했으면, 옛 버전으로 더 진행한 기기가 새 버전이 되어도 묻지 않는다', async () => {
+    const { save, open } = await oldDevice(CODE)
+    await oldServer(save, CODE)
+    const old = await oldDevice(CODE)
+    const looked = open()
+    await looked.cloud.check()
+    looked.play({ gold: 5 })
+    await looked.cloud.push()
+    old.keep({ ...old.save, bestStage: 26 })
+    const b = old.open()
+    await b.cloud.check()
+    expect(b.cloud.conflict).toBeNull()
+    await b.cloud.push()
+    expect(onServer()).toMatchObject({ version: 3, bestStage: 26 })
+    // 열어 보기만 했던 기기도 그대로 받는다
+    await looked.cloud.check()
+    expect(looked.cloud.conflict).toBeNull()
+    expect(looked.store.state.bestStage).toBe(26)
+  })
+
+  test('다른 기기의 옛 기록을 받은 새 버전도, 새로 진행하기 전에는 새 모양으로 덮어쓰지 않는다', async () => {
+    const { save, open } = await oldDevice(CODE)
+    await oldServer(save, CODE)
+    const further = { ...save, bestStage: 26 }
+    const put = await send('/api/save', { method: 'PUT', body: JSON.stringify(further), headers: { Authorization: `Bearer ${CODE}`, 'If-Match': '1' } })
+    expect(put.status).toBe(200)
+    const a = open()
+    await a.cloud.check()
+    expect(a.store.state.bestStage).toBe(26)
+    a.play({ gold: 5 })
+    await a.cloud.push()
+    expect(onServer()).toMatchObject({ version: 2, bestStage: 26 })
+    a.play({ bestStage: 27 })
+    await a.cloud.push()
+    expect(onServer()).toMatchObject({ version: 3, bestStage: 27 })
+    // 한 번 새 모양이 된 뒤에는 하던 대로 저장한다
+    a.play({ gold: 9 })
+    await a.cloud.push()
+    expect(onServer().gold).toBe(9)
+  })
+
+  test('혼자 쓰는 기기가 답을 잃고 더 진행한 뒤 새 버전이 되어도, 자기 기록을 두고 묻지 않는다', async () => {
+    const { save, open, keep } = await oldDevice(CODE)
+    const sent = { ...save, bestStage: 25 }
+    await oldServer(sent, CODE)
+    keep({ ...save, bestStage: 26 }, { rev: 0, tried: [progressMark(sent as any)] })
+    const a = open()
+    await a.cloud.push()
+    expect(a.cloud.conflict).toBeNull()
+    await a.wait(CLOUD.everyMs)
+    expect(onServer()).toMatchObject({ version: 3, bestStage: 26 })
   })
 
   test('새 버전이 되기 전에 따로 진행했으면 고르게 한다', async () => {

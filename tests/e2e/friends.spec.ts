@@ -47,6 +47,14 @@ test('새 동료를 만나면 만난 순서대로 한 번씩 인사한다', asyn
   expect(save.companions.fox!.level).toBe(28)
 })
 
+test('인사 창이 떠 있어도 전투는 이어진다. 켜 두고 자리를 비웠을 때 멈춰 있지 않게', async ({ page }) => {
+  await open(page, { bestStage: 30, team: ['cat'], companions: { cat: friend({ level: 30 }) } }, { meet: true })
+  const dialog = page.getByRole('dialog', { name: '새 친구가 찾아왔어요' })
+  await expect(dialog).toBeVisible()
+  await page.waitForFunction(() => window.guardDog!.session.phase === 'battle' && window.guardDog!.session.battle.time > 1, null, { timeout: 15_000 })
+  await expect(dialog).toBeVisible()
+})
+
 test('아직 만나지 못한 동료는 그림자로 보이고 뽑기에는 나오지 않는다', async ({ page }) => {
   await open(page, { bestStage: 35 })
   await page.getByRole('button', { name: '팀', exact: true }).click()
@@ -59,7 +67,7 @@ test('아직 만나지 못한 동료는 그림자로 보이고 뽑기에는 나�
   await expect(page.getByRole('dialog').getByRole('button', { name: /고슴도치|다람쥐|오리/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '확률' }).click()
-  await expect(page.getByRole('dialog')).toContainText('만난 동료 12명')
+  await expect(page.getByRole('dialog')).toContainText('지금 나올 수 있는 동료 12명')
 })
 
 for (const team of [four, newest.slice(0, 4), ['duck', 'squirrel', 'vacuum', 'turtle'] as const]) test(`${team.map((id) => UNITS[id].name).join(', ')}가 한 판을 끝까지 하며 카드를 쓴다`, async ({ page }) => {

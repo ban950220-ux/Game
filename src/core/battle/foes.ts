@@ -48,12 +48,12 @@ export function slide(e: Enemy, dt: number): void {
   else e.x += Math.sign(e.toX - e.x) * step
 }
 
-/** 졸린 책은 곁에 다친 적이 있으면 펼쳐서 기운을 채워 준다. */
+/** 졸린 책은 곁에 다친 적이 있으면 펼쳐서 기운을 채워 준다. 졸린 책끼리도 채우면 아무도 쓰러지지 않아 판이 끝나지 않는다. */
 export function mendFoes(b: Battle, events: BattleEvent[]): void {
   for (const e of b.enemies) {
     const { mend } = ENEMIES[e.kind]
     if (!mend || !onScreen(e) || b.time < e.readyAt || isDisabled(e)) continue
-    const hurt = b.enemies.filter((t) => t !== e && t.hp > 0 && t.hp < t.maxHp && distance(t, e) <= mend.radius)
+    const hurt = b.enemies.filter((t) => !ENEMIES[t.kind].mend && t.hp > 0 && t.hp < t.maxHp && distance(t, e) <= mend.radius)
     if (hurt.length === 0) continue
     for (const t of hurt) t.hp = Math.min(t.maxHp, t.hp + e.maxHp * mend.value)
     e.readyAt = b.time + mend.every
@@ -137,7 +137,7 @@ export function updateNaps(b: Battle): void {
 
 /** 메인 보스마다 정해진 움직임을 한다. */
 export function actBosses(b: Battle, dt: number, events: BattleEvent[]): void {
-  for (const e of b.enemies.filter((e) => e.boss)) {
+  for (const e of b.enemies.filter((e) => e.boss && e.hp > 0)) {
     /** every초마다 한 번, 처음은 first초에 */
     const due = (every: number, first = every) => {
       const ticks = Math.round((e.age - first) / dt)

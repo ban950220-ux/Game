@@ -210,6 +210,15 @@ describe('졸린 책', () => {
     expect(book.hp).toBeCloseTo(book.maxHp * 0.3)
   })
 
+  test('졸린 책끼리는 채워 주지 않는다. 서로 채우면 판이 끝나지 않는다', () => {
+    const { b, book, near } = field()
+    const other = put(b, 'dozy', { x: 200 - radius * 0.6 })
+    other.hp = other.maxHp * 0.3
+    near.hp = near.maxHp
+    run(b, every * 3)
+    for (const e of [book, other]) expect(e.hp).toBeCloseTo(e.maxHp * 0.3)
+  })
+
   test('최대 체력을 넘겨 채우지 않는다', () => {
     const { b, near } = field()
     near.hp = near.maxHp - 0.5

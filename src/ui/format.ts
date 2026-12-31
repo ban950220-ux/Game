@@ -15,6 +15,12 @@ export function formatNumber(n: number): string {
   return Math.floor(n).toLocaleString('ko-KR')
 }
 
+/** 이름을 따옴표로 묶고 을, 를을 맞춰 붙인다. 한글로 끝나는 이름만 쓴다. */
+export function withObject(name: string): string {
+  const hasFinal = (name.charCodeAt(name.length - 1) - 0xac00) % 28 > 0
+  return `‘${name}’${hasFinal ? '을' : '를'}`
+}
+
 /** 방금 / 3분 전 / 2시간 전 / 5일 전 */
 export function ago(ms: number): string {
   const minutes = Math.floor(ms / 60_000)

@@ -20,12 +20,16 @@ export interface Link {
   synced: string
   /** 마지막으로 맞춘 뒤 보냈지만 답을 못 받은 진행들. 서버에 이 가운데 하나가 있으면 내가 보낸 것이다 */
   tried: string[]
+  /** 서버의 기록이 아직 옛 버전의 모양이다. 새로 진행한 것이 없는데 새 모양으로 덮어쓰면, 옛 버전으로 더 진행한 기기가 갈라졌다고 본다 */
+  old?: boolean
 }
 
 export interface Remote {
   state: GameState
   rev: number
   savedAt: number
+  /** 옛 버전이 저장한 기록이다 */
+  old: boolean
 }
 
 export type CloudProblem = 'offline' | 'limited' | 'too-big' | 'newer' | 'gone'
@@ -74,7 +78,7 @@ export class Cloud {
       if (!this.link || saved.version === this.store.state.version) return
       const before = progressMark(saved)
       const now = (mark: string) => (mark === before ? progressMark(this.store.state) : mark)
-      this.setLink({ ...this.link, synced: now(this.link.synced), tried: this.link.tried.map(now) })
+      this.setLink({ ...this.link, synced: now(this.link.synced), tried: this.link.tried.map(now), old: true })
     } catch { /* 기록이 없거나 깨졌다. 따로 다룬다 */ }
   }
 
@@ -127,6 +131,7 @@ export class Cloud {
     if (!link || this.busy || this.conflict || this.problem === 'newer' || store.replaced || store.state === this.sent) return
     const { state } = store
     const mark = progressMark(state)
+    if (link.old && mark === link.synced) return
     this.busy = true
     this.lastTry = this.tools.now()
     this.setLink({ ...link, tried: [...link.tried.filter((t) => t !== mark), mark].slice(-CLOUD.rememberTries) })
@@ -137,7 +142,7 @@ export class Cloud {
     if (res?.status === 200) {
       this.sent = state
       this.problem = null
-      this.setLink({ ...link, rev: res.data.rev, savedAt: this.tools.now(), synced: mark, tried: [] })
+      this.setLink({ ...link, rev: res.data.rev, savedAt: this.tools.now(), synced: mark, tried: [], old: false })
     } else this.answered(res)
     const { checkNext } = this
     this.checkNext = false
@@ -234,11 +239,13 @@ export class Cloud {
     }
     const mark = theirs === 'broken' ? null : progressMark(theirs.state)
     const mine = progressMark(this.store.state)
-    if (theirs === 'broken' || mark === link.synced || link.tried.includes(mark!) || mark === mine) {
+    const known = [link.synced, ...link.tried]
+    // 옛 버전일 때 적어 둔 값은 서버에 있는 모양 그대로 견주어야 맞는다
+    if (theirs === 'broken' || known.includes(mark!) || known.includes(rawMark(data.save)!) || mark === mine) {
       // 서버가 깨졌거나, 답을 못 받았을 뿐 내가 보낸 것이다. 번호만 맞추고 다음 차례에 덮어쓴다
       this.problem = null
       this.lastTry = 0
-      return this.setLink({ ...link, rev: data.rev, synced: mark ?? '', tried: [] })
+      return this.setLink({ ...link, rev: data.rev, synced: mark ?? '', tried: [], old: theirs !== 'broken' && theirs.old })
     }
     // 늘 하던 대로 받아 온 것은 되살릴 기록을 밀어내지 않는다. 뒤처진 기록이면 다른 기기에서 잘못 골랐을 수 있어 남긴다
     const behind = theirs.state.bestStage < this.store.state.bestStage
@@ -247,18 +254,18 @@ export class Cloud {
     this.notify()
   }
 
-  private adopt(code: string, { state, rev }: Remote, keep: boolean): boolean {
+  private adopt(code: string, { state, rev, old }: Remote, keep: boolean): boolean {
     if (!this.store.restore(state, keep)) return false
     this.conflict = this.problem = null
     this.sent = state
-    this.setLink({ code, rev, savedAt: this.tools.now(), synced: progressMark(state), tried: [] })
+    this.setLink({ code, rev, savedAt: this.tools.now(), synced: progressMark(state), tried: [], old })
     this.onReplaced()
     return true
   }
 
   private read({ save, rev, savedAt }: Answer['data']): Remote | 'broken' | 'newer' {
     const loaded = parseSave(JSON.stringify(save), newGame(this.tools.now(), 1))
-    if (loaded.ok) return { state: loaded.state, rev, savedAt }
+    if (loaded.ok) return { state: loaded.state, rev, savedAt, old: (save as GameState).version < loaded.state.version }
     return loaded.reason === 'newer-version' ? 'newer' : 'broken'
   }
 
@@ -316,6 +323,15 @@ function readLink(raw: string | null): Link | null {
   try {
     const link = JSON.parse(raw!) as Link | null
     return link && readCode(link.code) && Number.isInteger(link.rev) ? link : null
+  } catch {
+    return null
+  }
+}
+
+/** 새 버전의 항목을 채우지 않고 저장된 모양 그대로 견주는 값 */
+function rawMark(save: unknown): string | null {
+  try {
+    return progressMark(save as GameState)
   } catch {
     return null
   }

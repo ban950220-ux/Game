@@ -2,7 +2,7 @@ import { BOSS_CONTROL, CARD, FIELD, GATHER_RADIUS, SKILL_TIMING, THORNS_WAIT, WO
 import { SKILLS, type Effect } from '../../data/companions'
 import { applyStatus, attackOf, boostOf, critOf, damageEnemy, distance, onScreen, passiveTotal, pushBack, targetsByWall } from './combat'
 import { isAfloat, isAsleep, stopLine } from './foes'
-import { boost, castEcho, castFan, castMend, echoable, hasEmber, heard, hideTraps, mend, pourAcorns, stash } from './tricks'
+import { boost, castEcho, castFan, castMend, echoable, hasEmber, heard, hideTraps, mend, pourAcorns, raiseThorns, stash } from './tricks'
 import type { Battle, BattleEvent, Enemy, SkillState, UnitState } from './types'
 
 type Damage = Extract<Effect, { type: 'damage' }>
@@ -90,7 +90,7 @@ function cast(b: Battle, skill: SkillState, power: number, echo: boolean, events
       boost(b, 'crit', effect.value * scale, effect.seconds)
       break
     case 'thorns':
-      b.thorns = { until: b.time + effect.seconds, power: effect.power * scale }
+      raiseThorns(b, effect.power * scale, effect.seconds)
       break
     case 'fan':
       castFan(b, effect.power * scale, events)

@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { applyStatus, damageEnemy, pushBack } from '../../../src/core/battle/combat'
+import { STEPS_PER_SEC } from '../../../src/core/battle/battle'
 import { gainSkill } from '../../../src/core/battle/skills'
 import type { Battle, BattleEvent, BossId, Enemy, StagePlan } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
+import { buildBattleInput } from '../../../src/core/game'
+import { createRng } from '../../../src/core/rng'
+import { rollStage } from '../../../src/core/stage'
+import { newCompanion, newGame } from '../../../src/core/state'
 import type { UnitId } from '../../../src/core/types'
 import { BOSS_ACT, FIELD, GUARD } from '../../../src/data/balance'
 import { BOSSES } from '../../../src/data/enemies'
@@ -135,6 +140,14 @@ describe("'한 편만 더'", () => {
     expect(boss.hp / boss.maxHp).toBeCloseTo(0.3 + heal * max)
   })
 
+  test('쓰러진 순간에는 되감기로 되살아나지 않는다', () => {
+    const { b, boss } = bossField('one-more-episode')
+    run(b, every - 1 / STEPS_PER_SEC)
+    boss.hp = 0
+    expect(run(b, 2 / STEPS_PER_SEC).filter((e) => e.type === 'boss-act')).toHaveLength(0)
+    expect(b.enemies).not.toContain(boss)
+  })
+
   test('다치지 않았으면 되감기를 아껴 둔다', () => {
     const { b, boss } = bossField('one-more-episode')
     run(b, every * 5)
@@ -184,6 +197,18 @@ test('새 동료를 섞은 어떤 팀으로도 열 보스 판이 끝난다', () 
       expect(events.filter((e) => e.type === 'skill' && e.echo).length > 0).toBe((team as readonly string[]).includes('parrot'))
     }
   }
+})
+
+test('방어선을 계속 채우는 팀이 겨우 버티는 서재에서도 판이 끝난다', () => {
+  const units = ['dog', 'mole', 'duck', 'turtle', 'raccoon'] as const
+  const level = 166
+  const s = { ...newGame(0, 1), dog: { attack: level, wall: level + 8, speed: 49, crit: 46 } }
+  s.companions = Object.fromEntries(units.slice(1).map((id) => [id, { ...newCompanion(), level, star: 5 }]))
+  s.team = units.slice(1) as typeof s.team
+  s.items = [['a', 'bone-pistol'], ['b', 'check-scarf'], ['c', 'tug-rope'], ['d', 'puffy-pad']].map(([uid, kind]) => ({ uid, kind, grade: 3 })) as typeof s.items
+  s.equipped = { gun: 'a', scarf: 'b', toy: 'c', pad: 'd' }
+  s.plus = { gun: 5, scarf: 5, toy: 5, pad: 5 }
+  for (const stage of [85, 90]) playToEnd(buildBattleInput(s, rollStage(stage, createRng(1)), 1, { now: 0, tz: 0 }))
 })
 
 const hurtBy = (b: Battle, e: Enemy, amount: number) => {
