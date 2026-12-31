@@ -6,7 +6,8 @@ import { ELEMENT_IDS } from '../../src/data/elements'
 import { BOSSES, ENEMIES } from '../../src/data/enemies'
 import { PLACE_IDS } from '../../src/data/places'
 import { foeSprite, roomSprite } from '../../src/view/foeLook'
-import { spriteUrl } from '../../src/view/sprites'
+import { ITEMS, SLOTS, type ItemKind } from '../../src/data/items'
+import { dogLayers, spriteUrl } from '../../src/view/sprites'
 import { emptyField } from '../helpers'
 
 test('모든 적과 보스는 속성마다 그림이 있다', () => {
@@ -33,4 +34,31 @@ test('쿠션이 막는 동안과 아닌 동안의 그림이 다르다', () => {
 
 test('장소마다 보통 방과 긴 방 그림이 있다', () => {
   for (const id of PLACE_IDS) for (const tall of [false, true]) expect(spriteUrl(roomSprite(id, tall))).toBeTruthy()
+})
+
+test('총과 목에 두르는 것은 어떤 짝이든 강아지 그림에 나타난다', () => {
+  const of = (slot: string) => (Object.keys(ITEMS) as ItemKind[]).filter((k) => ITEMS[k].slot === slot)
+  expect(of('gun')).toHaveLength(5)
+  expect(of('scarf')).toHaveLength(5)
+  for (const gun of of('gun')) {
+    for (const scarf of [null, ...of('scarf')]) {
+      for (const mood of ['idle', 'worry', 'win'] as const) {
+        const layers = dogLayers(mood, { gun, scarf })
+        for (const name of layers) expect(spriteUrl(name), name).toBeTruthy()
+        expect(layers[0]).toBe(`dog-${mood}`)
+        expect(layers.join(' ')).toContain(scarf ?? 'none')
+        if (mood !== 'win') expect(layers.at(-1)).toBe(`dog-gun-${gun}`)
+      }
+    }
+  }
+  expect(dogLayers('nap', { gun: 'bone-pistol', scarf: 'red-scarf' })).toEqual(['dog-nap'])
+})
+
+test('총이 없는 기록에서는 권총을 든 모습으로 보인다', () => {
+  expect(dogLayers('idle', { gun: null, scarf: null })).toEqual(['dog-idle', 'dog-neck-none', 'dog-gun-bone-pistol'])
+})
+
+test('모든 장비는 목록에 쓸 그림이 있다', () => {
+  for (const kind of Object.keys(ITEMS)) expect(spriteUrl(`item-${kind}`), kind).toBeTruthy()
+  expect(SLOTS).toHaveLength(3)
 })

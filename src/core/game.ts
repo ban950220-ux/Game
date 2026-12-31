@@ -1,12 +1,14 @@
 import { BUFF, MAIN_BOSS, REROLLS, UNIT } from '../data/balance'
 import { unlockedSkills, UNITS } from '../data/companions'
 import type { BuffKind } from '../data/missions'
+import type { Track } from '../data/milestones'
 import type { BattleInput, StagePlan, UnitStats } from './battle/types'
 import { buyIdle, idleAmount, stageReward, upgrade, upgradeAll, type IdleSpan, type UpgradeTarget } from './economy'
 import { equip, equipBest, equipBonus, mergeAll } from './items'
 import {
   activeBuffs, addMission, checkMission, dayEnd, dayKey, removeMission, undoMission, type MissionDay,
 } from './missions'
+import { takeGift } from './milestones'
 import { createRng } from './rng'
 import { bossShards } from './stage'
 import { exchangeExtra, starUp, starUpAll } from './stars'
@@ -32,6 +34,7 @@ export type Action =
   | { type: 'equip'; uid: string }
   | { type: 'merge-all' | 'equip-best' }
   | { type: 'check-mission' | 'undo-mission'; id: string; day: MissionDay; at: Moment }
+  | { type: 'take-gift'; track: Track }
   | { type: 'add-mission'; name: string; rule: string; buff: BuffKind }
   | { type: 'remove-mission'; id: string }
   | { type: 'set'; settings: Partial<Settings> }
@@ -54,6 +57,8 @@ export function reduce(s: GameState, a: Action): GameState {
       return checkMission(collectIdle(s, a.at), a.id, a.day, dayKey(a.at.now, a.at.tz))
     case 'undo-mission':
       return undoMission(collectIdle(s, a.at), a.id, a.day, dayKey(a.at.now, a.at.tz))
+    case 'take-gift':
+      return takeGift(s, a.track)
     case 'add-mission':
       return addMission(s, a)
     case 'remove-mission':
@@ -123,7 +128,7 @@ export function buildBattleInput(s: GameState, plan: StagePlan, seed: number, { 
     element: null,
     attack: dogStat('attack', s.dog.attack) * (1 + gear.attack) * (buffs.has('dogAttack') ? 1 + BUFF.dogAttack : 1),
     attacksPerSec: dogStat('speed', s.dog.speed) * (1 + gear.speed),
-    critChance: dogStat('crit', s.dog.crit),
+    critChance: Math.min(1, dogStat('crit', s.dog.crit) + gear.crit),
     level: s.dog.attack,
     star: 1,
     skills: unlockedSkills('dog', s.dog.attack),
@@ -133,7 +138,7 @@ export function buildBattleInput(s: GameState, plan: StagePlan, seed: number, { 
     const { attacksPerSec, critChance } = UNIT[id]
     return {
       id, element: UNITS[id].element, attacksPerSec, critChance, level, star,
-      attack: companionAttack(id, level, star), skills: unlockedSkills(id, level),
+      attack: companionAttack(id, level, star) * (1 + gear.friends), skills: unlockedSkills(id, level),
     }
   })
   return {

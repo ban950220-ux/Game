@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { GACHA } from '../../src/data/balance'
+import { PULLED_ITEMS } from '../../src/data/items'
 import { idleRate } from '../../src/core/economy'
 import { openWelcome, pullGacha, type Pull } from '../../src/core/gacha'
 import { COMPANION_IDS } from '../../src/core/types'
@@ -29,7 +30,9 @@ test('표시 확률과 실제가 1%p 이내로 같다', () => {
   near(share((p) => p.type === 'item' && p.item.grade === 0, items), 0.75)
   near(share((p) => p.type === 'item' && p.item.grade === 1, items), 0.2)
   near(share((p) => p.type === 'item' && p.item.grade === 2, items), 0.05)
-  expect(new Set(items.map((p) => p.type === 'item' && p.item.kind)).size).toBe(6)
+  // 미션 선물은 뽑기로 나오지 않는다
+  expect(new Set(items.map((p) => p.type === 'item' && p.item.kind))).toEqual(new Set(PULLED_ITEMS))
+  expect(PULLED_ITEMS).toHaveLength(10)
   const companions = pulls.filter((p) => p.type === 'companion')
   for (const id of COMPANION_IDS) near(share((p) => p.type === 'companion' && p.id === id, companions), 1 / COMPANION_IDS.length)
 })

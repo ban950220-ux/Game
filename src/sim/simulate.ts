@@ -11,7 +11,7 @@ import { AUTO_PICK_AFTER, GACHA, IDLE, PREP_SECONDS, RESULT_SECONDS } from '../d
 const HOUR = 3_600_000
 /** 하루에 두 번, 아침 8시와 저녁 8시에 켠다 */
 const SESSIONS = [8, 20]
-const MISSIONS = ['walk', 'workout', 'read', 'clean']
+const MISSIONS = ['walk', 'workout', 'read', 'clean'] as const
 const SPEED = 2
 
 export interface SimOptions {
@@ -56,7 +56,10 @@ export function simulateDays({ days, missionsPerDay, minutesPerDay, seed, spend 
       s = reduce(s, { type: 'collect-idle', at: at() })
       // 네 가지를 다 하는 날은 아침과 저녁에 두 개씩 체크한다
       const share = missionsPerDay / SESSIONS.length
-      for (const id of MISSIONS.slice(i * share, (i + 1) * share)) s = reduce(s, { type: 'check-mission', id, day: 'today', at: at() })
+      for (const id of MISSIONS.slice(i * share, (i + 1) * share)) {
+        s = reduce(s, { type: 'check-mission', id, day: 'today', at: at() })
+        s = reduce(s, { type: 'take-gift', track: id })
+      }
       s = spendGems(s, spend)
       s = growAll(s)
       const end = clock + (minutesPerDay / SESSIONS.length) * 60_000

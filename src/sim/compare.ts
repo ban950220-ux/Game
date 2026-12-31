@@ -1,12 +1,14 @@
 import { createBattle, step } from '../core/battle/battle'
 import { autoPick, pickCard } from '../core/battle/cards'
 import type { BattleInput, BossId, StagePlan, UnitStats } from '../core/battle/types'
+import { itemBonus } from '../core/items'
 import { createRng } from '../core/rng'
 import { rollStage } from '../core/stage'
 import type { CompanionId } from '../core/types'
 import { ENEMY_DAMAGE, ENEMY_HP, UNIT, WAVE } from '../data/balance'
 import { UNITS, unlockedSkills } from '../data/companions'
 import { ELEMENT_IDS } from '../data/elements'
+import { ITEMS, type ItemKind } from '../data/items'
 
 export interface CompareJob {
   stage: number
@@ -16,7 +18,8 @@ export interface CompareJob {
   seeds: number
   level?: number
   star?: number
-  gun?: BattleInput['gun']
+  /** 영웅 등급으로 끼운 장비 */
+  item?: ItemKind
   boss?: BossId
 }
 
@@ -28,12 +31,15 @@ export interface CompareResult {
 }
 
 /** 같은 힘으로 여러 판을 해서 팀, 총, 장소, 보스의 차이만 본다. */
-export function compare({ stage, team, power, seeds, level = 40, star = 3, gun, boss }: CompareJob): CompareResult {
+export function compare({ stage, team, power, seeds, level = 40, star = 3, item, boss }: CompareJob): CompareResult {
   const total = { won: 0, waves: 0, minutes: 0 }
   for (let seed = 1; seed <= seeds; seed++) {
     const rolled = rollStage(stage, createRng(seed))
     const plan: StagePlan = boss ? { ...rolled, mainBoss: { id: boss, element: createRng(seed + 1e6).pick(ELEMENT_IDS) } } : rolled
-    const b = createBattle({ seed, plan, gun, rerolls: 2, wallHp: 60 * power * ENEMY_DAMAGE.perStage ** (stage - 1), units: unitsAt(team, power * ENEMY_HP.perStage ** (stage - 1), level, star) })
+    const units = unitsAt(team, power * ENEMY_HP.perStage ** (stage - 1), level, star)
+    const input: BattleInput = { seed, plan, units, rerolls: 2, wallHp: 60 * power * ENEMY_DAMAGE.perStage ** (stage - 1) }
+    if (item) wear(input, item)
+    const b = createBattle(input)
     while (b.status === 'running' || b.status === 'choosing') {
       if (b.status === 'running') step(b)
       else pickCard(b, autoPick(b.offers, 'balanced'))
@@ -44,6 +50,18 @@ export function compare({ stage, team, power, seeds, level = 40, star = 3, gun, 
     total.minutes += b.time / 60
   }
   return { winRate: total.won / seeds, waves: total.waves / seeds, minutes: total.minutes / seeds }
+}
+
+function wear(input: BattleInput, kind: ItemKind): void {
+  const { stat, gun } = ITEMS[kind]
+  const by = itemBonus({ kind, grade: 2 })
+  const [dog, ...friends] = input.units as [UnitStats, ...UnitStats[]]
+  if (gun) input.gun = gun
+  if (stat === 'attack') dog.attack *= 1 + by
+  if (stat === 'speed') dog.attacksPerSec *= 1 + by
+  if (stat === 'crit') dog.critChance += by
+  if (stat === 'wall') input.wallHp *= 1 + by
+  if (stat === 'friends') for (const f of friends) f.attack *= 1 + by
 }
 
 function unitsAt(team: CompanionId[], scale: number, level: number, star: number): UnitStats[] {

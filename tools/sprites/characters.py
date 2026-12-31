@@ -50,14 +50,6 @@ def tail(r):
 
 def toes(r,x,y): r.line(f"M{x-5},{y+1} L{x-5},{y+7} M{x+5},{y+1} L{x+5},{y+7}",'#b9a4b4',2.8)
 
-def scarf(r,kind=None):
-    if not kind:  # 스카프가 없으면 파란 목줄과 뼈다귀 이름표
-        r.shape("M-37,64 C-22,82 22,82 37,64 L36,73 C18,91 -18,91 -36,73 Z",'#3b7dd8'); r.shape(ell(0,92,9,9),'#ffd34d',sw=4); return
-    c='#e5484d' if kind=='red' else '#38a3a5'
-    r.shape("M-39,62 C-22,86 22,86 39,62 L38,78 C18,98 -18,98 -38,78 Z",c); r.shape("M-14,86 L-30,112 L5,107 Z",c)
-    if kind=='check':
-        for x,y,k in((-24,79,5),(-8,86,5),(8,86,5),(24,79,5),(-15,100,5)): r.shape(f"M{x},{y-k} L{x+k},{y} L{x},{y+k} L{x-k},{y} Z",'#fffaf0',flat=True)
-
 def torso(r):
     r.shape("M-36,64 C-46,96 -42,120 -20,122 L22,122 C44,120 48,96 36,64 Z",W)
     r.shape("M36,66 C47,92 46,116 26,121 C14,108 20,82 36,66 Z",F,flat=True)
@@ -75,22 +67,20 @@ def shotgun(r,stock=True):
     r.shape(ell(1,-3,8,8),'#a8642f',flat=True)
     for p in((-2,-5),(3,-1)): r.shape(ell(*p,1.6,1.6),'#5d3517',flat=True)
 
-def dog(r,mood='grin',gun='pistol',neck=None):
+# 목에 두른 것과 총은 gear.py에서 따로 그려 위에 겹친다
+def dog(r,mood='grin'):
     r.push(0,-6,.92)
     r.shadow(0,128,62,13); tail(r); torso(r)
     r.shape("M26,80 C42,74 62,78 82,86 C92,92 86,108 74,106 C56,104 40,104 28,102 Z",W)
-    r.push(0,11 if mood=='sly' else 0); head(r,mood); r.pop(); scarf(r,neck)
-    r.push(-37,92,1,14); r.shape(ell(0,0,12,17),W); r.pop()
-    r.push(70,74,1.24,-50); pistol(r) if gun=='pistol' else shotgun(r,stock=False); r.pop()
-    r.shape(ell(84,93,13,12),W); r.line("M80,97 L81,103 M88,96 L90,102",'#b9a4b4',2.8)
+    r.push(0,11 if mood=='sly' else 0); head(r,mood); r.pop()
     r.pop()
 
-def dog_joy(r,neck=None):
+def dog_paw(r): r.push(-37,92,1,14); r.shape(ell(0,0,12,17),W); r.pop()
+
+def dog_joy(r):
     r.shadow(0,128,62,13)
     for d in("M-134,96 C-142,82 -144,66 -138,50","M-148,88 C-154,76 -155,66 -152,56"): r.line(d,'#ffd34d',5)
-    tail(r); torso(r); head(r,'joy'); scarf(r,neck)
-    r.push(-37,92,1,14); r.shape(ell(0,0,12,17),W); r.pop()
-    r.push(60,84,1,44); r.shape(rr(-12,-34,24,56,12),W); r.pop(); r.shape(ell(83,60,16,15),W); r.line("M80,50 L83,56 M90,53 L90,60",'#b9a4b4',2.8)
+    tail(r); torso(r); head(r,'joy')
 
 def dog_nap(r):
     r.shadow(0,74,120,14)

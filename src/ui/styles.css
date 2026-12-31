@@ -249,6 +249,15 @@ header .choice button { padding: 0 10px; font-size: 16px; }
 .paw { width: 25px; height: 25px; fill: var(--red); }
 .paw[data-on='false'] { fill: rgb(44 29 58 / .16); }
 .mission.done { background: #eaf6f1; }
+.mission { flex-wrap: wrap; row-gap: 4px; }
+.mission > .gift { flex: 1 0 100%; display: flex; align-items: center; gap: 7px; min-height: 30px; font: 13px/1.3 var(--body); color: var(--soft); }
+.gift img, .gift .ic { flex: none; width: 28px; height: 28px; }
+.gift > span { flex: 1; min-width: 0; word-break: keep-all; }
+.gift .track { display: block; height: 6px; margin-top: 3px; border-radius: 3px; background: rgb(44 29 58 / .14); overflow: hidden; }
+.gift .track i { display: block; height: 100%; border-radius: 3px; background: var(--green); }
+.gift button { flex: none; height: 36px; padding: 0 14px; background: var(--yellow); font-size: 16px; }
+.presents { display: flex; justify-content: center; gap: 12px; }
+.presents img, .presents .ic { width: 130px; height: 120px; animation: pop .25s backwards; }
 .mission .text { padding: 2px 0; font-size: 13px; }
 .row > .ok { flex-direction: column; gap: 0; min-width: 84px; height: 46px; line-height: 1.15; background: var(--green); }
 .ok span { display: flex; align-items: center; gap: 3px; font-size: 15px; }

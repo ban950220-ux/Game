@@ -23,7 +23,7 @@ export function actionSound(type: Action['type']): SoundName | null {
   switch (type) {
     case 'upgrade': case 'upgrade-all': case 'buy-idle': case 'exchange-extra': return 'coin'
     case 'check-mission': return 'gem'
-    case 'star-up': case 'merge-all': return 'level'
+    case 'star-up': case 'merge-all': case 'take-gift': return 'level'
     case 'equip': case 'equip-best': case 'set': return 'tap'
     default: return null
   }

@@ -6,6 +6,7 @@
 from pathlib import Path
 
 import characters as c
+import gear as g
 import places as p
 from draw import Vec
 
@@ -34,6 +35,15 @@ ITEMS = {
     'item-check-scarf': (c.item_check_scarf, 120),
     'item-squeaky-ball': (c.item_ball, 110),
     'item-old-doll': (c.item_doll, 118),
+    'item-squeaky-machinegun': (g.item_gun(g.machinegun, -20, 4, 1.05), 130),
+    'item-tennis-bazooka': (g.item_gun(g.bazooka, -10, 4, .95), 130),
+    'item-golden-bone-gun': (g.item_gun(g.goldgun, -8, 6, 1.0), 130),
+    'item-bell-collar': (g.item_bell, 120),
+    'item-tug-rope': (g.item_rope, 110),
+    'item-blossom-wreath': (g.item_wreath, 120),
+    'item-soft-dumbbell': (g.item_dumbbell, 110),
+    'item-bookmark-ribbon': (g.item_ribbon, 120),
+    'item-feather-duster': (g.item_duster, 120),
     'parcel': (c.parcel, 200),
 }
 ENEMIES = {
@@ -64,14 +74,15 @@ ROOMS = {
 
 
 def dogs():
-    """낀 총과 스카프마다 한 장씩. 이름은 dog-idle-<총>-<스카프>이고, 처음 모습(권총, 스카프 없음)은 dog-idle이다."""
-    out = {}
-    for scarf, neck in (('', None), ('-red-scarf', 'red'), ('-check-scarf', 'check')):
-        for gun, held in (('', 'pistol'), ('-snack-shotgun', 'shotgun')):
-            out[f'dog-idle{gun}{scarf}'] = (lambda r, g=held, n=neck: c.dog(r, gun=g, neck=n), 112, 300)
-            out[f'dog-worry{gun}{scarf}'] = (lambda r, g=held, n=neck: c.dog(r, 'sly', g, n), 112, 300)
-        out[f'dog-win{scarf}'] = (lambda r, n=neck: c.dog_joy(r, n), 128, 330)
-    out['dog-nap'] = (c.dog_nap, 78, 260)
+    """강아지 몸과, 그 위에 겹치는 목에 두른 것과 총. 장비마다 한 장이면 된다."""
+    idle, win = (112, 300), (128, 330)
+    out = {'dog-idle': (c.dog, *idle), 'dog-worry': (lambda r: c.dog(r, 'sly'), *idle), 'dog-win': (c.dog_joy, *win), 'dog-nap': (c.dog_nap, 78, 260)}
+    for kind, draw in g.NECKS.items():
+        out[f'dog-neck-{kind}'] = (g.worn(draw), *idle)
+        out[f'dog-win-neck-{kind}'] = (draw, *win)
+    for kind, draw in g.GUNS.items():
+        out[f'dog-gun-{kind}'] = (draw, *idle)
+    out['dog-win-paws'] = (g.cheering, *win)
     return out
 
 
@@ -90,6 +101,7 @@ def wrap(r, w, h):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    for old in OUT.glob('*.svg'): old.unlink()
     files = {name: svg(*spec) for name, spec in {**dogs(), **UNITS}.items()}
     for name, (draw, box) in ITEMS.items():
         files[name] = svg(draw, (FOOT - SIZE / 2) * box / SIZE, box)

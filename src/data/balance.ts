@@ -230,8 +230,19 @@ export const GACHA = {
 export const ITEM = {
   mergeCount: 3,
   bonus: [0.05, 0.1, 0.2, 0.4] as const,
-  spread: { pellets: 5, extraPellets: 2, power: 0.3, range: 290, angle: 0.13 },
+  /** 동료 공격력은 네 명이 함께 오르므로 이만큼만 붙는다 */
+  friends: 0.5,
+  spread: { pellets: 5, extraPellets: 2, power: 0.38, range: 290, angle: 0.13 },
+  /** speed는 쏘는 빠르기의 배수, power는 한 발의 배수 */
+  rapid: { speed: 2.6, power: 0.42 },
+  /** 맞은 적에게서 radius 안의 적은 splash만큼 함께 다친다 */
+  blast: { speed: 0.55, power: 1.25, radius: 55, splash: 0.65 },
+  /** every번째마다 radius가 큰 뼈다귀가 줄을 꿰뚫는다 */
+  golden: { every: 10, power: 5, radius: 22 },
 }
+
+/** 미션을 지금까지 한 횟수로 받는 선물. steps 뒤로는 every번마다 있다 */
+export const MILESTONE = { steps: [10, 30, 100], every: 50, gems: 200, customGems: [200, 300, 500] }
 
 /** 강아지 능력치. perLevel은 공격력과 방어선은 배수, 공격 속도와 치명타는 더하는 값 */
 export const DOG = {

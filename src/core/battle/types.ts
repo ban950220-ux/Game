@@ -1,3 +1,4 @@
+import type { GunKind } from '../../data/items'
 import type { CompanionId, Element, UnitId } from '../types'
 import type { Rng } from '../rng'
 
@@ -34,7 +35,7 @@ export interface BattleInput {
   wallHp: number
   rerolls: number
   /** 강아지 총. 샷건은 가까운 적에게 여러 발을 퍼뜨린다 */
-  gun?: 'single' | 'spread'
+  gun?: GunKind
 }
 
 /** bubble은 비눗방울에 갇힌 것 */
@@ -95,6 +96,10 @@ export interface Shot {
   pierce: number
   /** 더 날아갈 수 있는 거리 */
   range: number
+  /** 맞은 자리에서 함께 다치는 거리. 터지지 않으면 0 */
+  blast: number
+  /** 황금 뼈다귀 총의 커다란 뼈다귀 */
+  big: boolean
   hitIds: number[]
 }
 
@@ -172,7 +177,9 @@ export interface Battle {
   shots: Shot[]
   zones: Zone[]
   strikes: PendingStrike[]
-  gun: 'single' | 'spread'
+  gun: GunKind
+  /** 강아지가 지금까지 쏜 횟수 */
+  volleys: number
   /** 길고양이의 '아홉 목숨'을 썼는지, 언제까지 방어선이 깎이지 않는지 */
   usedLife: boolean
   safeUntil: number
@@ -200,6 +207,7 @@ export type BattleEvent =
   | { type: 'revive'; enemyId: number; x: number; y: number }
   /** 접시 쏟기, 돌진 예고, 되감기, 쿠션 세우기 */
   | { type: 'boss-act'; enemyId: number; boss: BossId; x: number; y: number }
+  | { type: 'blast'; x: number; y: number; radius: number }
   | { type: 'wall-hit'; enemyId: number; damage: number; x: number; y: number }
   | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[] }
   /** 특수 스킬이 작동했다 */

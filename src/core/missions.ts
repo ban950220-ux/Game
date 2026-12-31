@@ -1,5 +1,6 @@
 import { MISSION } from '../data/balance'
 import { BASIC_MISSIONS, type BuffKind, type MissionDef } from '../data/missions'
+import { trackOf } from './milestones'
 import type { GameState, MissionState } from './state'
 
 const MINUTE = 60_000
@@ -50,7 +51,7 @@ const gemsFor = (n: number) => MISSION.gems + (n === MISSION.perDay ? MISSION.fu
 export function checkMission(s: GameState, id: string, day: MissionDay, today: string): GameState {
   if (!canCheck(s, id, day, today)) return s
   const done = [...missionsDone(s, day, today), id]
-  return { ...s, gems: s.gems + gemsFor(done.length), missions: withDay(s.missions, keyOf(day, today), done) }
+  return { ...s, gems: s.gems + gemsFor(done.length), missions: counted(withDay(s.missions, keyOf(day, today), done), id, 1) }
 }
 
 /** 잘못 누른 미션을 되돌린다. 받은 보석을 이미 썼다면 되돌릴 수 없다. */
@@ -59,7 +60,12 @@ export function undoMission(s: GameState, id: string, day: MissionDay, today: st
   const at = done.lastIndexOf(id)
   const refund = gemsFor(done.length)
   if (at < 0 || s.gems < refund) return s
-  return { ...s, gems: s.gems - refund, missions: withDay(s.missions, keyOf(day, today), done.toSpliced(at, 1)) }
+  return { ...s, gems: s.gems - refund, missions: counted(withDay(s.missions, keyOf(day, today), done.toSpliced(at, 1)), id, -1) }
+}
+
+function counted(m: MissionState, id: string, by: 1 | -1): MissionState {
+  const track = trackOf(id)
+  return { ...m, total: { ...m.total, [track]: Math.max(0, m.total[track] + by) } }
 }
 
 function withDay(m: MissionState, day: string, done: string[]): MissionState {

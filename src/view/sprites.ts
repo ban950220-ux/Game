@@ -20,11 +20,18 @@ export interface DogLook {
   scarf: ItemKind | null
 }
 
-/** 장비에 맞는 강아지 그림의 이름. 그 모습의 그림이 없으면 기본 그림을 쓴다. */
-export function dogSprite(mood: 'idle' | 'worry' | 'win' | 'nap', { gun, scarf }: DogLook): string {
-  const held = gun === 'snack-shotgun' && mood !== 'win' ? `-${gun}` : ''
-  const name = `dog-${mood}${held}${scarf ? `-${scarf}` : ''}`
-  return FILES[`../assets/sprites/${name}.svg`] ? name : `dog-${mood}`
+/** 장비에 맞는 강아지 그림들. 앞의 것부터 같은 자리에 겹쳐 그린다. */
+export function dogLayers(mood: 'idle' | 'worry' | 'win' | 'nap', { gun, scarf }: DogLook): string[] {
+  if (mood === 'nap') return ['dog-nap']
+  if (mood === 'win') return ['dog-win', `dog-win-neck-${scarf ?? 'none'}`, 'dog-win-paws']
+  return [`dog-${mood}`, `dog-neck-${scarf ?? 'none'}`, `dog-gun-${gun ?? 'bone-pistol'}`]
+}
+
+/** 겹친 그림을 img 하나로 보이게 한다. 맨 위 그림이 src, 나머지는 배경이다. */
+export function layered(names: string[]): { src: string; style?: { background: string } } {
+  const [top, ...under] = names.map(spriteUrl).reverse() as [string, ...string[]]
+  if (under.length === 0) return { src: top }
+  return { src: top, style: { background: under.map((url) => `url("${url}") center / contain no-repeat`).join(', ') } }
 }
 
 /** 그림에서 보이는 부분. 원래 폭과 높이를 각각 1로 본 비율이다 */
@@ -40,7 +47,13 @@ const MAX_STAMPS = 480
 /** 보이는 부분을 찾을 때 쓰는 그림 폭 */
 const SCAN = 128
 
-/** SVG는 매번 그리면 느리므로, 쓸 크기로 한 번 그려 두고 다시 쓴다. 투명한 가장자리는 잘라 둔다. */
+/** 겹쳐 그릴 그림 이름을 하나로 잇는 글자 */
+export const PLUS = '+'
+
+/**
+ * SVG는 매번 그리면 느리므로, 쓸 크기로 한 번 그려 두고 다시 쓴다. 투명한 가장자리는 잘라 둔다.
+ * 이름을 '+'로 이으면 앞의 것부터 겹쳐서 한 장으로 만들어 둔다.
+ */
 export class SpriteBank {
   private readonly ratios = new Map<string, number>()
   private readonly boxes = new Map<string, Box>()
@@ -75,17 +88,20 @@ export class SpriteBank {
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
   }
 
-  private image(name: string): HTMLImageElement {
-    const image = this.images.get(name)
-    if (!image) throw new Error(`없는 그림: ${name}`)
-    return image
+  /** 겹쳐 그릴 그림들. 아래에 깔리는 것부터 */
+  private layersOf(name: string): HTMLImageElement[] {
+    return name.split(PLUS).map((part) => {
+      const image = this.images.get(part)
+      if (!image) throw new Error(`없는 그림: ${part}`)
+      return image
+    })
   }
 
   /** 폭이 1일 때의 높이 */
   private ratio(name: string): number {
     let ratio = this.ratios.get(name)
     if (ratio === undefined) {
-      const { naturalWidth, naturalHeight } = this.image(name)
+      const { naturalWidth, naturalHeight } = this.layersOf(name)[0]!
       ratio = naturalHeight / naturalWidth
       this.ratios.set(name, ratio)
     }
@@ -95,7 +111,7 @@ export class SpriteBank {
   private box(name: string): Box {
     let box = this.boxes.get(name)
     if (!box) {
-      box = findBox(this.image(name), Math.round(SCAN * this.ratio(name)))
+      box = findBox(this.layersOf(name), Math.round(SCAN * this.ratio(name)))
       this.boxes.set(name, box)
     }
     return box
@@ -106,7 +122,7 @@ export class SpriteBank {
     return this.keep(`${name}|${width}|${height}|${white}`, () => {
       const box = this.box(name)
       const { canvas, ctx } = blank(box.width * width, box.height * height)
-      ctx.drawImage(this.image(name), -box.left * width, -box.top * height, width, height)
+      for (const image of this.layersOf(name)) ctx.drawImage(image, -box.left * width, -box.top * height, width, height)
       if (white) {
         ctx.globalCompositeOperation = 'source-atop'
         ctx.fillStyle = 'rgba(255,255,255,.55)'
@@ -146,9 +162,9 @@ function blank(width: number, height: number) {
 }
 
 /** 투명하지 않은 부분을 감싸는 네모를 찾는다. 가장자리가 깎이지 않게 한 점씩 남긴다. */
-function findBox(image: HTMLImageElement, height: number): Box {
+function findBox(images: HTMLImageElement[], height: number): Box {
   const { ctx } = blank(SCAN, height)
-  ctx.drawImage(image, 0, 0, SCAN, height)
+  for (const image of images) ctx.drawImage(image, 0, 0, SCAN, height)
   const { data } = ctx.getImageData(0, 0, SCAN, height)
   let left = SCAN, right = -1, top = height, bottom = -1
   for (let i = 3; i < data.length; i += 4) {

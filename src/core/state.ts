@@ -1,7 +1,10 @@
 import type { ItemKind, Grade, Slot } from '../data/items'
 import type { MissionDef } from '../data/missions'
+import type { Track } from '../data/milestones'
 import type { CardStyle } from './battle/types'
 import type { CompanionId } from './types'
+
+export const emptyTracks = (): Record<Track, number> => ({ walk: 0, workout: 0, read: 0, clean: 0, custom: 0 })
 
 export type DogStat = 'attack' | 'speed' | 'crit' | 'wall'
 
@@ -23,6 +26,10 @@ export interface MissionState {
   custom: MissionDef[]
   /** 'YYYY-MM-DD' → 그날 채운 미션 id */
   days: Record<string, string[]>
+  /** 지금까지 한 횟수. 쉬어도 줄지 않는다 */
+  total: Record<Track, number>
+  /** 마지막으로 선물을 받은 횟수 */
+  gifts: Record<Track, number>
 }
 
 export interface Settings {
@@ -75,7 +82,7 @@ export function newGame(now: number, seed: number): GameState {
     equipped: { gun: 'i1', scarf: null, toy: null },
     nextId: 2,
     pity: { count: 0, target: 'chick' },
-    missions: { custom: [], days: {} },
+    missions: { custom: [], days: {}, total: emptyTracks(), gifts: emptyTracks() },
     welcomed: false,
     settings: { speed: 1, autoCard: true, cardStyle: 'balanced', autoContinue: true, autoTeam: true, sound: true, keepAwake: true },
     lastSeen: now,

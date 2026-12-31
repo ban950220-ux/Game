@@ -5,13 +5,14 @@ import { startLoop } from '../app/loop'
 import { FAST } from '../app/params'
 import { xpNeeded } from '../core/battle/cards'
 import type { Battle } from '../core/battle/types'
+import { anyGift } from '../core/milestones'
 import { placeAt, stageName } from '../core/stage'
 import { canStarUp } from '../core/stars'
 import { ownedCompanions } from '../core/team'
 import { CARD, GACHA, WAVE } from '../data/balance'
 import { SKILLS } from '../data/companions'
 import { BattleView, VIEW } from '../view/battleView'
-import { dogSprite, spriteUrl, type SpriteBank } from '../view/sprites'
+import { dogLayers, layered, type SpriteBank } from '../view/sprites'
 import { ElementIcon } from './ElementIcon'
 import { formatNumber } from './format'
 import { useGame, type MenuId } from './game-context'
@@ -93,12 +94,13 @@ export function BattleArea({ bank, wide, menu, paused, onToggle, onMenu, childre
   const { speed } = state.settings
   const dots: Partial<Record<MenuId, boolean>> = {
     team: ownedCompanions(state).some((id) => canStarUp(state, id)),
+    mission: anyGift(state),
     gacha: state.gems >= GACHA.price,
   }
   return (
     <section
       class="battle" data-testid="battle" data-phase={session.phase} data-status={b.status} data-time={b.time.toFixed(2)}
-      data-look={dogSprite('idle', look)} data-place={placeAt(b.plan.stage).id}
+      data-look={dogLayers('idle', look).join(' ')} data-place={placeAt(b.plan.stage).id}
     >
       <div class="stage">
         <canvas ref={canvas} aria-label="전투 화면" role="img" onClick={onToggle} />
@@ -125,7 +127,7 @@ export function BattleArea({ bank, wide, menu, paused, onToggle, onMenu, childre
         {session.phase === 'prep' && <PrepCard onTeam={() => { onMenu('team'); session.editTeam(true) }} />}
         {session.phase === 'result' && <ResultCard />}
         {fighting && <Meters battle={b} />}
-        {fighting && wide && b.status === 'running' && <Learned battle={b} dog={dogSprite('idle', look)} />}
+        {fighting && wide && b.status === 'running' && <Learned battle={b} dog={dogLayers('idle', look)} />}
       </div>
       {children}
     </section>
@@ -161,7 +163,7 @@ function Meter({ class: name, value, testId, children }: {
 }
 
 /** 이번 판에 배운 능력. 크게 볼 때만 보인다. 적을 가리지 않게 그림과 단계만 작게 늘어놓는다 */
-function Learned({ battle, dog }: { battle: Battle; dog: string }) {
+function Learned({ battle, dog }: { battle: Battle; dog: string[] }) {
   const element = battle.units.find((u) => u.id === 'dog')?.element
   const order = battle.units.map((u) => u.id)
   const skills = battle.skills.toSorted((a, b) => order.indexOf(a.owner) - order.indexOf(b.owner))
@@ -170,7 +172,7 @@ function Learned({ battle, dog }: { battle: Battle; dog: string }) {
       {element && <li><ElementIcon element={element} size={26} /></li>}
       {skills.map((s) => (
         <li key={s.id} class={s.rank === CARD.maxRank ? 'max' : ''}>
-          <img src={spriteUrl(s.owner === 'dog' ? dog : s.owner)} alt={`${SKILLS[s.id]!.name} ${s.rank}단계`} />
+          <img {...layered(s.owner === 'dog' ? dog : [s.owner])} alt={`${SKILLS[s.id]!.name} ${s.rank}단계`} />
           <span class="rank" aria-hidden="true">{Array.from({ length: CARD.maxRank }, (_, i) => <i key={i} class={i < s.rank ? 'on' : ''} />)}</span>
         </li>
       ))}

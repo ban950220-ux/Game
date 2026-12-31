@@ -12,7 +12,7 @@ import { formatNumber } from '../ui/format'
 import { paintBubble, paintMud, paintPuddle, paintTide } from './effects'
 import { ELEMENT_ICONS } from './elementIcons'
 import { BOSS_LINES, foeSprite, lookOf, roomSprite } from './foeLook'
-import { dogSprite, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites'
+import { dogLayers, PLUS, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites'
 
 /** 전투 그림의 기준 크기. 실제 화면에는 비율대로 늘려 그린다. */
 export const VIEW = { width: 420, height: 460 }
@@ -130,6 +130,9 @@ export class BattleView {
           break
         case 'shoot':
           this.shotAt.set(e.unit, now)
+          break
+        case 'blast':
+          this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#d9f25c', size: e.radius })
           break
         case 'wall-hit':
           this.biteAt.set(e.enemyId, now)
@@ -518,10 +521,9 @@ export class BattleView {
     const kick = Math.max(0, 1 - (now - (this.shotAt.get(u.id) ?? -9)) / 0.16)
     const breathe = this.calm ? 1 : 1 + Math.sin(now * 3.2 + u.x) * 0.018
     const isDog = u.id === 'dog'
-    const name = !isDog ? u.id
-      : dogSprite(b.status === 'won' ? 'win' : b.status === 'lost' ? 'nap'
-        : b.wallHp < b.wallMaxHp * WORRY_BELOW ? 'worry' : 'idle', look)
-    const foot = name === 'dog-nap' ? this.at.cushionTop + 12 : this.at.foot - (isDog ? 0 : 4) + kick * 3
+    const mood = b.status === 'won' ? 'win' : b.status === 'lost' ? 'nap' : b.wallHp < b.wallMaxHp * WORRY_BELOW ? 'worry' : 'idle'
+    const name = isDog ? dogLayers(mood, look).join(PLUS) : u.id
+    const foot = isDog && mood === 'nap' ? this.at.cushionTop + 12 : this.at.foot - (isDog ? 0 : 4) + kick * 3
     this.standing(ctx, name, u.x, foot, UNIT_SIZE[u.id], scale, { squash: breathe - kick * 0.05, tilt: isDog ? -kick * 0.03 : 0 })
     if (isDog && kick > 0.35 && b.status !== 'won' && b.status !== 'lost') star(ctx, u.x + 66, foot - 82, 13, '#ffe45c')
     if (u.element && b.status === 'running') this.drawElement(ctx, u.element, u.x - (isDog ? 52 : 28), this.at.cushionTop - 8, 9, scale)
@@ -708,8 +710,25 @@ function drawShot(ctx: CanvasRenderingContext2D, s: Shot, lead: number, at: Layo
   ctx.strokeStyle = INK
   ctx.lineWidth = 2.4
   ctx.fillStyle = s.element ? ELEMENTS[s.element].color : CREAM
-  if (s.crit) ctx.scale(1.35, 1.35)
+  if (s.big) {
+    ctx.fillStyle = '#ffd34d'
+    ctx.scale(3.4, 3.4)
+    ctx.lineWidth = 1.2
+  } else if (s.crit) ctx.scale(1.35, 1.35)
   ctx.beginPath()
+  if (s.blast > 0) {
+    // 테니스공
+    ctx.arc(0, 0, 9, 0, Math.PI * 2)
+    ctx.fillStyle = '#d9f25c'
+    ctx.stroke()
+    ctx.fill()
+    ctx.strokeStyle = CREAM
+    ctx.beginPath()
+    ctx.arc(-11, 0, 8, -0.8, 0.8)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
   if (s.owner === 'dog') {
     // 뼈다귀
     ctx.moveTo(-6, -2.5)

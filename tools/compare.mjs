@@ -1,7 +1,8 @@
 /**
- * 같은 힘으로 붙여 차이만 본다: npm run compare -- places|bosses|team [판 수]
+ * 같은 힘으로 붙여 차이만 본다: npm run compare -- places|bosses|team|gear [판 수]
  * places, bosses는 이길 확률이 반쯤 되는 힘을 찾아 견준다.
  * team은 4명을 뽑는 모든 팀을 한 번씩 붙여, 그 동료가 낀 팀들의 평균을 견준다.
+ * gear는 영웅 등급 장비를 하나씩 끼워 견준다.
  */
 import { runSim } from './sim.mjs'
 
@@ -17,13 +18,19 @@ const ROWS = {
 }
 const FIRST_SIX = ['chick', 'sparrow', 'cat', 'owl', 'worm', 'mole']
 const COMPANIONS = [...FIRST_SIX, 'raccoon', 'gorilla', 'turtle', 'vacuum']
+const GEAR = [
+  'bone-pistol', 'snack-shotgun', 'squeaky-machinegun', 'tennis-bazooka', 'golden-bone-gun',
+  'red-scarf', 'bell-collar', 'squeaky-ball', 'tug-rope', 'check-scarf',
+]
 // 처음 만났을 때와 다 자랐을 때
 const GROWN = [['10레벨 1성', { level: 10, star: 1, power: 0.8 }], ['40레벨 3성', { level: 40, star: 3, power: 0.6 }]]
 
 const percent = (n) => `${Math.round(n * 100)}%`
 
 const [mode = 'places', seeds] = process.argv.slice(2)
-await (mode === 'team' ? compareTeams(Number(seeds ?? 24)) : compareRows(ROWS[mode], Number(seeds ?? 120)))
+if (mode === 'team') await compareTeams(Number(seeds ?? 24))
+else if (mode === 'gear') await compareGear(Number(seeds ?? 60))
+else await compareRows(ROWS[mode], Number(seeds ?? 120))
 
 async function compareRows(rows, seeds) {
   const jobs = rows.flatMap(([, over]) => POWERS.map((power) => ({ team: TEAM, seeds, power, ...over })))
@@ -33,6 +40,20 @@ async function compareRows(rows, seeds) {
   rows.forEach(([name], i) => {
     const mine = results.slice(i * POWERS.length, (i + 1) * POWERS.length)
     console.log(`| ${name} | ${mine.map((r) => `${percent(r.winRate)} ${r.waves.toFixed(1)}`).join(' | ')} | ${half(mine).toFixed(2)} | ${mine.at(-1).minutes.toFixed(1)} |`)
+  })
+}
+
+async function compareGear(seeds) {
+  const teams = [TEAM, ['raccoon', 'gorilla', 'turtle', 'vacuum'], ['sparrow', 'worm', 'chick', 'raccoon'], ['cat', 'gorilla', 'mole', 'sparrow']]
+  const jobs = GROWN.flatMap(([, over]) => GEAR.flatMap((item) => teams.map((team) => ({ team, item, seeds, stage: 14, ...over }))))
+  const results = await runSim('compare', 'compare', jobs)
+  GROWN.forEach(([name], g) => {
+    const rows = GEAR.map((item, i) => {
+      const mine = results.slice((g * GEAR.length + i) * teams.length, (g * GEAR.length + i + 1) * teams.length)
+      return { item, waves: mine.reduce((n, r) => n + r.waves, 0) / mine.length, winRate: mine.reduce((n, r) => n + r.winRate, 0) / mine.length }
+    })
+    console.log(`\n${name}\n| 장비 | 승률 | 버틴 웨이브 | 뼈다귀 권총과의 차이 |\n|---|---|---|---|`)
+    for (const r of rows) console.log(`| ${r.item} | ${percent(r.winRate)} | ${r.waves.toFixed(2)} | ${((r.waves / rows[0].waves - 1) * 100).toFixed(1)}% |`)
   })
 }
 

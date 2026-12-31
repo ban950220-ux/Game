@@ -2,11 +2,11 @@ import { COMBAT, FIELD, ITEM, LINK, MAIN_BOSS, MID_BOSS, SKILL_TIMING, WAVE } fr
 import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
-import { applyStatus, attackOf, damageEnemy, distance, inField, isDisabled, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
+import { applyStatus, attackOf, damageEnemy, distance, inField, isDisabled, onScreen, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
 import { actBosses, bossPace, hasteFactor, hasteSources, splitOnDeath } from './foes'
 import { updateSkills, updateZones } from './skills'
 import { burstOnKill, cheerSpeed, emptyDustbin, healWall, holdWall, shellUp, slipFactor, wardFactor } from './specials'
-import type { Battle, BattleEvent, BattleInput, Enemy, UnitState } from './types'
+import type { Battle, BattleEvent, BattleInput, Enemy, Shot, UnitState } from './types'
 import { updateWaves } from './waves'
 
 /** 전투는 항상 이 간격으로만 진행한다. */
@@ -28,6 +28,7 @@ export function createBattle(input: BattleInput): Battle {
     wallMaxHp: input.wallHp,
     shield: 0,
     gun: input.gun ?? 'single',
+    volleys: 0,
     usedLife: false,
     safeUntil: 0,
     units: input.units.map((u) => ({
@@ -125,19 +126,19 @@ function attackWith(b: Battle, unit: UnitState, events: BattleEvent[]): void {
   if (unit.attacksPerSec <= 0) return
   unit.cooldown -= DT
   if (unit.cooldown > 0) return
-  const spread = unit.id === 'dog' && b.gun === 'spread'
-  const range = spread ? ITEM.spread.range : Infinity
+  const gun = unit.id === 'dog' ? b.gun : 'single'
+  const range = gun === 'spread' ? ITEM.spread.range : Infinity
   const targets = targetsByWall(b).filter((e) => distance(e, unit) <= range + e.radius)
   if (targets.length === 0) {
     unit.cooldown = 0
     return
   }
   const speed = unit.attacksPerSec * b.buffs.speed * (1 + passiveTotal(b, 'attackSpeed', unit.id) + cheerSpeed(b))
-  unit.cooldown += 1 / speed
+  unit.cooldown += 1 / (speed * (gun === 'rapid' || gun === 'blast' ? ITEM[gun].speed : 1))
   const extra = passiveTotal(b, 'extraShot', unit.id)
   const pierce = passiveTotal(b, 'pierce', unit.id)
   events.push({ type: 'shoot', unit: unit.id })
-  if (spread) {
+  if (gun === 'spread') {
     const { pellets, extraPellets, angle, power } = ITEM.spread
     const count = pellets + extra * extraPellets
     for (let i = 0; i < count; i++) {
@@ -145,19 +146,27 @@ function attackWith(b: Battle, unit: UnitState, events: BattleEvent[]): void {
     }
     return
   }
+  if (unit.id === 'dog') b.volleys++
+  const golden = gun === 'golden' && b.volleys % ITEM.golden.every === 0
+  const power = gun === 'rapid' || gun === 'blast' ? ITEM[gun].power : 1
   const count = 1 + extra
   for (let i = 0; i < count; i++) {
     // 적이 총알보다 적으면 남는 총알은 살짝 옆에서 나란히 쏜다
     const target = targets[i % targets.length]!
     const lane = Math.floor(i / targets.length)
     const x = unit.x + Math.ceil(lane / 2) * (lane % 2 ? 1 : -1) * SKILL_TIMING.shotSpread
-    fire(b, unit, target, { x, turn: 0, power: 1, pierce, range })
+    const big = golden && i === 0
+    fire(b, unit, target, {
+      x, turn: 0, range, big, power: big ? ITEM.golden.power : power, pierce: big ? Infinity : pierce,
+      blast: gun === 'blast' ? ITEM.blast.radius : 0,
+    })
   }
 }
 
 /** 적이 움직일 자리를 겨눠 한 발 쏜다. turn은 옆으로 트는 각도(라디안) */
 function fire(
-  b: Battle, unit: UnitState, target: Enemy, o: { x: number; turn: number; power: number; pierce: number; range: number },
+  b: Battle, unit: UnitState, target: Enemy,
+  o: { x: number; turn: number; power: number; pierce: number; range: number; blast?: number; big?: boolean },
 ): void {
   const flight = distance(target, { x: o.x, y: unit.y }) / COMBAT.shotSpeed
   const dy = target.y + target.speed * speedFactor(target) * flight - unit.y
@@ -174,8 +183,19 @@ function fire(
     crit: b.rng.next() < unit.critChance,
     pierce: o.pierce,
     range: o.range,
+    blast: o.blast ?? 0,
+    big: o.big ?? false,
     hitIds: [],
   })
+}
+
+/** 맞은 적 곁의 적도 함께 다친다. */
+function explode(b: Battle, s: Shot, hit: Enemy, events: BattleEvent[]): void {
+  events.push({ type: 'blast', x: hit.x, y: hit.y, radius: s.blast })
+  for (const e of b.enemies) {
+    if (e === hit || e.hp <= 0 || !onScreen(e) || distance(e, hit) > s.blast + e.radius) continue
+    damageEnemy(b, e, s.damage * ITEM.blast.splash, { unit: s.owner, element: s.element, crit: s.crit }, events)
+  }
 }
 
 function moveShots(b: Battle, events: BattleEvent[]): void {
@@ -183,10 +203,11 @@ function moveShots(b: Battle, events: BattleEvent[]): void {
     s.x += s.vx * DT
     s.y += s.vy * DT
     const target = b.enemies.find(
-      (e) => e.hp > 0 && !s.hitIds.includes(e.id) && distance(e, s) <= e.radius + COMBAT.shotRadius,
+      (e) => e.hp > 0 && !s.hitIds.includes(e.id) && distance(e, s) <= e.radius + (s.big ? ITEM.golden.radius : COMBAT.shotRadius),
     )
     if (target) {
       damageEnemy(b, target, s.damage, { unit: s.owner, element: s.element, crit: s.crit }, events)
+      if (s.blast > 0) explode(b, s, target, events)
       s.hitIds.push(target.id)
       if (s.owner === 'cat' && passiveTotal(b, 'frozenDamage') > 0) {
         applyStatus(b, target, { kind: 'freeze', duration: LINK.icyClaw.freeze }, b.units.find((u) => u.id === 'cat')!, 1)

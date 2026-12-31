@@ -1,4 +1,5 @@
 import { dayKey } from '../../src/core/missions'
+import { newGame } from '../../src/core/state'
 import { expect, menu, open, readSave, setHidden, test } from './helpers'
 
 const pawsOn = '[data-testid=paws] [data-on=true]'
@@ -149,11 +150,11 @@ test('스카프를 바꿔 끼우면 전투 화면의 강아지도 바뀐다', as
     items: [{ uid: 'i1', kind: 'bone-pistol', grade: 0 }, { uid: 'i2', kind: 'check-scarf', grade: 2 }],
   })
   const battle = page.getByTestId('battle')
-  await expect(battle).toHaveAttribute('data-look', 'dog-idle')
+  await expect(battle).toHaveAttribute('data-look', 'dog-idle dog-neck-none dog-gun-bone-pistol')
   await page.getByRole('tab', { name: '장비' }).click()
   await page.getByRole('button', { name: /영웅 체크 스카프/ }).click()
   await page.getByRole('button', { name: '끼우기' }).click()
-  await expect(battle).toHaveAttribute('data-look', 'dog-idle-check-scarf')
+  await expect(battle).toHaveAttribute('data-look', 'dog-idle dog-neck-check-scarf dog-gun-bone-pistol')
   expect((await readSave(page)).equipped.scarf).toBe('i2')
 })
 
@@ -180,4 +181,40 @@ test('처음 시작하면 환영 택배가 한 번만 나온다', async ({ page 
   await expect(page.getByTestId('battle')).toBeVisible()
   await expect(welcome).toBeHidden()
   expect((await readSave(page)).welcomed).toBe(true)
+})
+
+test('횟수를 채우면 미션 화면에서 선물을 한 번 받고 바로 낀다', async ({ page }) => {
+  const { missions } = newGame(Date.now(), 1)
+  await open(page, { missions: { ...missions, total: { ...missions.total, walk: 28 }, gifts: { ...missions.gifts, walk: 10 } } })
+  await menu(page, '미션')
+  const walk = page.getByTestId('mission-walk')
+  const gift = page.getByTestId('gift-walk')
+  await expect(gift).toContainText('28번. 2번 더 하면 벚꽃 화환')
+  await walk.getByRole('button', { name: /완료/ }).click()
+  await walk.getByRole('button', { name: /한 번 더/ }).click()
+  await gift.getByRole('button', { name: '선물 받기' }).click()
+  const dialog = page.getByRole('dialog', { name: '30번을 채운 선물' })
+  await expect(dialog).toContainText('영웅 벚꽃 화환')
+  await dialog.getByRole('button', { name: '바로 끼우기' }).click()
+  await expect(page.getByTestId('battle')).toHaveAttribute('data-look', /dog-neck-blossom-wreath/)
+  await expect(gift).toContainText('70번 더 하면 벚꽃 화환, 황금 뼈다귀 총')
+  // 되돌렸다가 다시 해도 또 주지 않는다
+  await walk.getByRole('button', { name: '되돌리기' }).click()
+  await walk.getByRole('button', { name: /한 번 더/ }).click()
+  await expect(gift.getByRole('button')).toHaveCount(0)
+  const save = await readSave(page)
+  expect(save.items.filter((i) => i.kind === 'blossom-wreath')).toHaveLength(1)
+  expect(save.missions.gifts.walk).toBe(30)
+})
+
+test('나만의 미션은 모두 합쳐 세고, 받을 선물이 있으면 메뉴에 점이 뜬다', async ({ page }) => {
+  const { missions } = newGame(Date.now(), 1)
+  await open(page, { missions: { ...missions, total: { ...missions.total, custom: 10 } } })
+  const cushion = page.getByRole('navigation').getByRole('button', { name: '미션' })
+  await expect(cushion.locator('.dot')).toBeVisible()
+  await menu(page, '미션')
+  await page.getByTestId('gift-custom').getByRole('button', { name: '선물 받기' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '확인' }).click()
+  await expect(page.getByTestId('gems')).toHaveText('200')
+  await expect(cushion.locator('.dot')).toHaveCount(0)
 })

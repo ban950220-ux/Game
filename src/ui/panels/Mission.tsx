@@ -1,8 +1,10 @@
 import { useState } from 'preact/hooks'
 import { allMissions, canCheck, dayKey, missionsDone, type MissionDay } from '../../core/missions'
 import { MISSION } from '../../data/balance'
+import type { Track } from '../../data/milestones'
 import { BUFF_TEXT } from '../../data/missions'
 import { useGame } from '../game-context'
+import { GiftLine } from '../GiftLine'
 import { Gem, Paw } from '../icons'
 import { Choice } from '../Toggle'
 
@@ -46,9 +48,13 @@ export function Mission() {
                 {count ? '한 번 더' : '완료'}<span><Gem />{reward}</span>
               </button>
             )}
+            {!m.custom && <GiftLine track={m.id as Track} label="지금까지" />}
           </div>
         )
       })}
+      {(state.missions.custom.length > 0 || state.missions.total.custom > 0) && (
+        <div class="row mission"><GiftLine track="custom" label="나만의 미션을 모두 합쳐" /></div>
+      )}
       <button class="text center" onClick={() => show({ kind: 'mission-form' })}>나만의 미션 추가</button>
       <p class="note">
         {done.length === MISSION.perDay ? '네 칸을 다 채웠어요. ' : `네 칸을 다 채우면 보석 ${MISSION.fullBonus}개를 더 받아요. `}

@@ -6,6 +6,7 @@ import type { Store } from '../app/store'
 import type { Action, Moment } from '../core/game'
 import type { Pull } from '../core/gacha'
 import type { GameState } from '../core/state'
+import type { Gift } from '../data/milestones'
 import type { MissionDef } from '../data/missions'
 import type { DogLook } from '../view/sprites'
 
@@ -15,6 +16,7 @@ export type Modal =
   | { kind: 'settings' | 'odds' | 'target' | 'mission-form' }
   | { kind: 'remove-mission'; mission: MissionDef }
   | { kind: 'pulls'; pulls: Pull[]; title: string }
+  | { kind: 'gift'; gift: Gift; at: number }
   | { kind: 'import'; backup: GameState }
 
 export interface Game {

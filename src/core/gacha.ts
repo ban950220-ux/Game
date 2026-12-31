@@ -1,5 +1,5 @@
 import { GACHA, TEAM } from '../data/balance'
-import { ITEMS, type Grade, type ItemKind } from '../data/items'
+import { PULLED_ITEMS, type Grade } from '../data/items'
 import { goldForHours } from './economy'
 import { addItem } from './items'
 import { createRng, type Rng } from './rng'
@@ -62,7 +62,7 @@ function pullOnce(s: GameState, rng: Rng): One {
       return giveCompanion(s, rng.pick(COMPANION_IDS), false)
     case 'item': {
       const grade = rng.weighted(GACHA.itemGrades.map((w, g) => [g as Grade, w] as const))
-      const { state, item } = addItem(s, rng.pick(Object.keys(ITEMS) as ItemKind[]), grade)
+      const { state, item } = addItem(s, rng.pick(PULLED_ITEMS), grade)
       return { state, pull: { type: 'item', item } }
     }
     case 'shards': {

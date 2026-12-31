@@ -1,5 +1,6 @@
 import { UNITS } from '../data/companions'
 import { ITEMS } from '../data/items'
+import { countDays } from './milestones'
 import { newCompanion, type GameState } from './state'
 
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: 'broken' | 'newer-version' }
@@ -35,6 +36,7 @@ export function parseSave(raw: string, fresh: GameState): LoadResult {
     s.missions.days = Object.fromEntries(
       Object.entries(record(record(data.missions ?? {}).days ?? {})).map(([day, ids]) => [day, list(ids).map(String)]),
     )
+    if (record(data.missions ?? {}).total === undefined) s.missions.total = countDays(s.missions.days)
     s.team = s.team.filter((id) => s.companions[id])
     for (const slot of ['gun', 'scarf', 'toy'] as const) {
       const uid = worn[slot] ?? null

@@ -1,8 +1,9 @@
 import { ITEM } from '../data/balance'
-import { ITEMS, SLOTS, type Grade, type ItemKind, type Slot } from '../data/items'
+import { ITEMS, PULLED_ITEMS, SLOTS, type Grade, type GunKind, type ItemKind, type Slot } from '../data/items'
 import type { GameState, Item } from './state'
 
-const LEGENDARY: Grade = 3
+/** 전설은 더 합치지 않는다 */
+const MERGED = [0, 1, 2] as const
 
 export const isEquipped = (s: GameState, uid: string) => SLOTS.some((slot) => s.equipped[slot] === uid)
 
@@ -13,17 +14,27 @@ export function addItem(s: GameState, kind: ItemKind, grade: Grade): { state: Ga
   return { state: { ...s, nextId: s.nextId + 1, items: [...s.items, item] }, item }
 }
 
-/** 이름과 등급이 같은 것 3개를 한 등급 위 1개로 합친다. 끼고 있는 것은 재료로 쓰지 않는다. */
+/**
+ * 등급이 같은 것 3개를 한 등급 위 1개로 합친다. 이름이 같은 것부터 합치고, 남은 것은 같은 칸끼리 합쳐 지금 낀 것으로 만든다.
+ * 끼고 있는 것과 선물은 재료로 쓰지 않는다.
+ */
 export function mergeAll(s: GameState): GameState {
-  for (let grade: Grade = 0; grade < LEGENDARY; grade++) {
-    for (const kind of Object.keys(ITEMS) as ItemKind[]) {
-      const same = s.items.filter((i) => i.kind === kind && i.grade === grade && !isEquipped(s, i.uid))
-      const made = Math.floor(same.length / ITEM.mergeCount)
-      if (made === 0) continue
-      const used = new Set(same.slice(0, made * ITEM.mergeCount).map((i) => i.uid))
-      s = { ...s, items: s.items.filter((i) => !used.has(i.uid)) }
-      for (let n = 0; n < made; n++) s = addItem(s, kind, (grade + 1) as Grade).state
+  for (const grade of MERGED) {
+    for (const kind of PULLED_ITEMS) s = mergeThrees(s, grade, (i) => i.kind === kind, () => kind)
+    for (const slot of SLOTS) {
+      const worn = equippedItem(s, slot)
+      s = mergeThrees(s, grade, (i) => ITEMS[i.kind].slot === slot, (first) => (worn && !ITEMS[worn.kind].gift ? worn.kind : first.kind))
     }
+  }
+  return s
+}
+
+function mergeThrees(s: GameState, grade: Grade, pick: (i: Item) => boolean, result: (first: Item) => ItemKind): GameState {
+  const spare = s.items.filter((i) => i.grade === grade && !ITEMS[i.kind].gift && !isEquipped(s, i.uid) && pick(i))
+  for (let n = 0; n + ITEM.mergeCount <= spare.length; n += ITEM.mergeCount) {
+    const used = spare.slice(n, n + ITEM.mergeCount)
+    s = { ...s, items: s.items.filter((i) => !used.includes(i)) }
+    s = addItem(s, result(used[0]!), (grade + 1) as Grade).state
   }
   return s
 }
@@ -44,21 +55,20 @@ export function equipBest(s: GameState): GameState {
   return s
 }
 
-export interface EquipBonus {
-  attack: number
-  wall: number
-  speed: number
-  idle: number
-  gun: 'single' | 'spread'
-}
+/** 그 장비가 올려 주는 비율 */
+export const itemBonus = ({ kind, grade }: Pick<Item, 'kind' | 'grade'>) =>
+  ITEM.bonus[grade] * (ITEMS[kind].stat === 'friends' ? ITEM.friends : 1)
+
+export type EquipBonus = Record<(typeof ITEMS)[ItemKind]['stat'], number> & { gun: GunKind }
 
 export function equipBonus(s: GameState): EquipBonus {
-  const bonus: EquipBonus = { attack: 0, wall: 0, speed: 0, idle: 0, gun: 'single' }
+  const bonus: EquipBonus = { attack: 0, wall: 0, speed: 0, idle: 0, crit: 0, friends: 0, gun: 'single' }
   for (const slot of SLOTS) {
     const item = equippedItem(s, slot)
     if (!item) continue
-    bonus[ITEMS[item.kind].stat] += ITEM.bonus[item.grade]
-    if (item.kind === 'snack-shotgun') bonus.gun = 'spread'
+    const { stat, gun } = ITEMS[item.kind]
+    bonus[stat] += itemBonus(item)
+    if (gun) bonus.gun = gun
   }
   return bonus
 }

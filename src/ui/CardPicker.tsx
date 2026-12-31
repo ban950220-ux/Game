@@ -3,7 +3,7 @@ import { FAST } from '../app/params'
 import type { CardOffer } from '../core/battle/types'
 import { AUTO_PICK_AFTER } from '../data/balance'
 import { UNITS } from '../data/companions'
-import { dogSprite, spriteUrl } from '../view/sprites'
+import { dogLayers, layered, spriteUrl } from '../view/sprites'
 import { ElementIcon } from './ElementIcon'
 import { useGame } from './game-context'
 import { CARD_STYLES } from './labels'
@@ -70,10 +70,10 @@ function Portrait({ offer: { owner, element, pair } }: { offer: CardOffer }) {
   if (pair) {
     return <span class="portrait pair">{pair.map((id) => <img key={id} src={spriteUrl(id)} alt={UNITS[id].name} />)}</span>
   }
-  const sprite = !owner ? dogSprite('win', look) : owner === 'dog' ? dogSprite('idle', look) : owner
+  const sprites = !owner ? dogLayers('win', look) : owner === 'dog' ? dogLayers('idle', look) : [owner]
   return (
     <span class="portrait">
-      <img src={spriteUrl(sprite)} alt={owner ? UNITS[owner].name : ''} />
+      <img {...layered(sprites)} alt={owner ? UNITS[owner].name : ''} />
       {element && <ElementIcon element={element} size={30} />}
     </span>
   )

@@ -14,6 +14,7 @@ import { Reload } from './App'
 import { BattleArea } from './BattleArea'
 import { CardPicker } from './CardPicker'
 import { Dialog } from './Dialog'
+import { GiftBox } from './dialogs/GiftBox'
 import { IdleGold } from './dialogs/IdleGold'
 import { ImportBackup } from './dialogs/ImportBackup'
 import { ConfirmRemove, MissionForm } from './dialogs/MissionForm'
@@ -171,6 +172,7 @@ function ModalView({ modal }: { modal: Modal }) {
     case 'mission-form': return <MissionForm />
     case 'import': return <ImportBackup backup={modal.backup} />
     case 'remove-mission': return <ConfirmRemove mission={modal.mission} />
+    case 'gift': return <GiftBox gift={modal.gift} at={modal.at} />
     case 'pulls': return <Pulls key={modal.pulls} pulls={modal.pulls} title={modal.title} />
   }
 }
