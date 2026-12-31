@@ -240,6 +240,7 @@ def bedroom(r,h=460,rugy=205):
     woods=['#d9a56f','#d19a63','#deae7a']
     for i in range(7): r.shape(f"M{i*60},0 L{i*60+60},0 L{i*60+60},{h} L{i*60},{h} Z",woods[i%3],flat=True); r.line(f"M{i*60},0 L{i*60},{h}",'#b57f4c',3)
     for i,y in enumerate((150,380,270,340,90,300,240)): r.line(f"M{i*60},{y} L{i*60+60},{y}",'#b57f4c',3)
+    if rugy is None: return
     r.shape(ell(210,rugy,180,96),'#7fb8a4'); r.shape(ell(210,rugy,154,78),'#a5d3bf',flat=True); r.shape(ell(210,rugy,116,56),'#8cc4ae',flat=True)
 
 # 아이템과 택배 상자. 가운데가 (0, 0)

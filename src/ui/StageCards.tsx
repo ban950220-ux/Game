@@ -1,9 +1,9 @@
-import { nextMainBoss, stageName } from '../core/stage'
+import { newFoes, nextMainBoss, stageName } from '../core/stage'
 import { matchup } from '../core/team'
 import type { CompanionId, Element } from '../core/types'
 import { UNITS } from '../data/companions'
 import { ELEMENTS } from '../data/elements'
-import { BOSSES } from '../data/enemies'
+import { BOSSES, ENEMIES } from '../data/enemies'
 import { spriteUrl } from '../view/sprites'
 import { ElementIcon } from './ElementIcon'
 import { formatNumber } from './format'
@@ -18,6 +18,7 @@ export function PrepCard({ onTeam }: { onTeam(): void }) {
   const { plan, countdown } = session
   const boss = nextMainBoss(plan.stage)
   const left = boss.stage - plan.stage
+  const fresh = newFoes(plan.stage)
   return (
     <div class="stage-card" data-testid="prep">
       <div class="stage-head">
@@ -33,6 +34,16 @@ export function PrepCard({ onTeam }: { onTeam(): void }) {
         <div data-testid="enemies"><dt>이번에 나올 적</dt><dd>{plan.elements.map((e) => <Named key={e} element={e} />)}</dd></div>
         <div><dt>중간 보스</dt><dd><Named element={plan.midBoss.element} /></dd></div>
       </dl>
+      {fresh.length > 0 && (
+        <ul class="fresh" aria-label="새로 만나는 적">
+          {fresh.map((kind) => (
+            <li key={kind}>
+              <img src={spriteUrl(`${kind}-${plan.elements[0]}`)} alt="" />
+              <span><b>{ENEMIES[kind].name}</b> {ENEMIES[kind].desc}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <p class="boss-line">
         <ElementIcon element={boss.element} size={24} />
         {left === 0

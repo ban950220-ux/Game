@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { damageEnemy } from '../../../src/core/battle/combat'
-import type { Battle, Enemy, EnemyKind, EnemyRole } from '../../../src/core/battle/types'
+import type { Battle, BattleEvent, Enemy, EnemyKind, EnemyRole } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
 import { ENEMY, GUARD, WAVE } from '../../../src/data/balance'
 import { ENEMIES } from '../../../src/data/enemies'
@@ -59,6 +59,16 @@ describe('소파 감자', () => {
     expect(hurt(b, e, 10)).toBeCloseTo(10 * GUARD)
     e.hp = e.maxHp * 0.49
     expect(hurt(b, e, 10)).toBeCloseTo(10)
+  })
+
+  test('막은 피해인지 화면에 알린다', () => {
+    const b = emptyField()
+    const e = put(b, 'potato')
+    const events: BattleEvent[] = []
+    damageEnemy(b, e, 1, plain, events)
+    e.hp = e.maxHp * 0.4
+    damageEnemy(b, e, 1, plain, events)
+    expect(events.map((q) => q.type === 'hit' && q.guarded)).toEqual([true, false])
   })
 
   test('다른 적의 피해는 줄지 않는다', () => {

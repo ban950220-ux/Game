@@ -2,11 +2,7 @@
  * 성장 속도를 모의 플레이로 잰다: npm run balance -- [날짜] [사람 수]
  * 목표를 벗어나면 실패로 끝난다. 숫자를 바꿨다면 docs/balance.md의 표도 고친다.
  */
-import { mkdtemp, rm } from 'node:fs/promises'
-import { availableParallelism } from 'node:os'
-import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { median, runSim } from './sim.mjs'
 
 const MINUTES_PER_DAY = 60
 const MODES = {
@@ -15,53 +11,11 @@ const MODES = {
   idle: { name: '4칸, 방치 구매', missionsPerDay: 4, spend: 'idle' },
 }
 
-if (isMainThread) await main()
-else await work()
-
-async function main() {
-  const [days = 14, people = 15] = process.argv.slice(2).map(Number)
-  const { build } = await import('vite')
-  const root = fileURLToPath(new URL('..', import.meta.url))
-  const outDir = await mkdtemp(join(root, 'node_modules/.balance-'))
-  try {
-    await build({
-      root, configFile: false, logLevel: 'error',
-      build: { ssr: 'src/sim/simulate.ts', outDir, rollupOptions: { output: { entryFileNames: 'simulate.mjs' } } },
-    })
-    const jobs = Object.keys(MODES).flatMap((mode) => Array.from({ length: people }, (_, i) => ({ mode, seed: i + 1, days })))
-    const results = await runAll(jobs, join(outDir, 'simulate.mjs'))
-    report(results, days, people)
-  } finally {
-    await rm(outDir, { recursive: true })
-  }
-}
-
-/** 코어 하나는 남겨 두고 나눠 돌린다. */
-async function runAll(jobs, module) {
-  const results = []
-  const size = Math.max(1, availableParallelism() - 1)
-  await Promise.all(Array.from({ length: size }, () => new Promise((resolve, reject) => {
-    const worker = new Worker(fileURLToPath(import.meta.url), { workerData: module })
-    const next = () => {
-      const job = jobs.shift()
-      if (job) worker.postMessage(job)
-      else worker.terminate().then(resolve)
-    }
-    worker.on('error', reject)
-    worker.on('message', (result) => { if (result) results.push(result); next() })
-  })))
-  return results
-}
-
-async function work() {
-  const { simulateDays } = await import(pathToFileURL(workerData).href)
-  parentPort.on('message', ({ mode, seed, days }) => {
-    const { missionsPerDay, spend } = MODES[mode]
-    const { days: log, wonMinutes } = simulateDays({ days, missionsPerDay, minutesPerDay: MINUTES_PER_DAY, seed, spend })
-    parentPort.postMessage({ mode, log, wonMinutes })
-  })
-  parentPort.postMessage(null)
-}
+const [days = 14, people = 15] = process.argv.slice(2).map(Number)
+const jobs = Object.entries(MODES).flatMap(([mode, { missionsPerDay, spend }]) =>
+  Array.from({ length: people }, (_, i) => ({ mode, seed: i + 1, days, missionsPerDay, spend, minutesPerDay: MINUTES_PER_DAY })))
+const results = await runSim('simulate', 'simulateDays', jobs)
+report(results.map((r, i) => ({ mode: jobs[i].mode, log: r.days, wonMinutes: r.wonMinutes })), days, people)
 
 function report(results, days, people) {
   const of = (mode) => results.filter((r) => r.mode === mode)
@@ -90,9 +44,4 @@ function report(results, days, people) {
     if (!ok) process.exitCode = 1
     console.log(`${ok ? '통과' : '벗어남'}  ${name}: ${Number(value.toFixed(2))}`)
   }
-}
-
-function median(values) {
-  const sorted = values.toSorted((a, b) => a - b)
-  return sorted[sorted.length >> 1]
 }

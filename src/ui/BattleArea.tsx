@@ -5,7 +5,7 @@ import { startLoop } from '../app/loop'
 import { FAST } from '../app/params'
 import { xpNeeded } from '../core/battle/cards'
 import type { Battle } from '../core/battle/types'
-import { stageName } from '../core/stage'
+import { placeAt, stageName } from '../core/stage'
 import { canStarUp } from '../core/stars'
 import { ownedCompanions } from '../core/team'
 import { CARD, GACHA, WAVE } from '../data/balance'
@@ -98,7 +98,7 @@ export function BattleArea({ bank, wide, menu, paused, onToggle, onMenu, childre
   return (
     <section
       class="battle" data-testid="battle" data-phase={session.phase} data-status={b.status} data-time={b.time.toFixed(2)}
-      data-look={dogSprite('idle', look)}
+      data-look={dogSprite('idle', look)} data-place={placeAt(b.plan.stage).id}
     >
       <div class="stage">
         <canvas ref={canvas} aria-label="전투 화면" role="img" onClick={onToggle} />

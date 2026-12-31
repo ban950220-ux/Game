@@ -6,9 +6,11 @@
 from pathlib import Path
 
 import characters as c
+import places as p
 from draw import Vec
 
-OUT = Path(__file__).resolve().parents[2] / 'src' / 'assets' / 'sprites'
+ASSETS = Path(__file__).resolve().parents[2] / 'src' / 'assets'
+OUT = ASSETS / 'sprites'
 SIZE, FOOT = 512, 480
 
 # 이름: (그리는 함수, 발끝 높이, 512 안에 담을 폭)
@@ -37,6 +39,23 @@ ENEMIES = {
     'bug': (c.bug, 52, 172),
     'five-more-minutes': (c.alarm, 80, 200),
     'warm-blanket-king': (c.king, 84, 236),
+    'dishes': (p.dishes, 63, 165),
+    'plate': (p.saucer, 40, 105),
+    'delivery': (p.delivery, 63, 165),
+    'potato': (p.couch, 64, 165),
+    'potato-bare': (lambda r, B, P, C: p.couch(r, B, P, C, cushion=False), 64, 165),
+    'remote': (p.remote, 58, 190),
+    'do-it-later': (p.later, 84, 262),
+    'night-rider': (p.night, 88, 276),
+    'one-more-episode': (p.episode, 86, 256),
+    'cozy-sofa': (p.sofa, 88, 256),
+    'cozy-sofa-guard': (lambda r, B, P, C: p.sofa(r, B, P, C, guard=True), 88, 256),
+}
+# 방: (그리는 함수, 옆으로 이어 붙일 바닥 무늬의 왼쪽 끝, 폭). 무늬의 가운데가 방의 가운데(210)와 겹친다
+ROOMS = {
+    'bedroom': (c.bedroom, 150, 120),
+    'kitchen': (p.kitchen, 150, 120),
+    'living': (p.living, 0, 420),
 }
 
 
@@ -73,13 +92,19 @@ def main():
     for name, (draw, foot, box) in ENEMIES.items():
         for element, colors in c.PALETTE.items():
             files[f'{name}-{element}'] = svg(lambda r: draw(r, *colors), foot, box)
-    room = Vec()
-    c.bedroom(room)
-    files['bedroom'] = wrap(room, 420, 460)
-    # 전투를 크게 볼 때의 긴 방
-    tall = Vec()
-    c.bedroom(tall, 900, 430)
-    files['bedroom-tall'] = wrap(tall, 420, 900)
+    for name, (draw, left, width) in ROOMS.items():
+        room = Vec()
+        draw(room)
+        files[name] = wrap(room, 420, 460)
+        # 전투를 크게 볼 때의 긴 방
+        tall = Vec()
+        draw(tall, 900, 430)
+        files[f'{name}-tall'] = wrap(tall, 420, 900)
+        floor = Vec()
+        floor.push(-left)
+        draw(floor, 460, None)
+        (ASSETS / 'floors').mkdir(exist_ok=True)
+        (ASSETS / 'floors' / f'{name}.svg').write_text(wrap(floor, width, 460))
     for name, text in files.items():
         (OUT / f'{name}.svg').write_text(text)
     print(f'{len(files)}개, {sum(map(len, files.values())) // 1024}KB')

@@ -1,7 +1,7 @@
 import { BOSS_SHARDS, MAIN_BOSS, PLACE_STAGES } from '../data/balance'
 import { ELEMENT_IDS } from '../data/elements'
 import { PLACE_IDS, PLACES, type PlaceId } from '../data/places'
-import type { BossId, StagePlan } from './battle/types'
+import type { BossId, EnemyKind, StagePlan } from './battle/types'
 import { createRng, type Rng } from './rng'
 import type { Element } from './types'
 
@@ -37,6 +37,14 @@ export function nextMainBoss(stage: number): { stage: number; id: BossId; elemen
   const { id: place, hard, step } = placeAt(at)
   const { id, element } = PLACES[place].bosses[step / MAIN_BOSS.every - 1]!
   return { stage: at, id, element: hard === 0 ? element : createRng(at).pick(ELEMENT_IDS) }
+}
+
+/** 새 장소의 첫 스테이지면 전에 본 적 없는 적들. 첫 장소는 모든 적이 처음이라 따로 알리지 않는다. */
+export function newFoes(stage: number): EnemyKind[] {
+  const { id, hard, step } = placeAt(stage)
+  if (hard > 0 || step > 1 || stage === 1) return []
+  const seen = PLACE_IDS.slice(0, PLACE_IDS.indexOf(id)).flatMap((place) => PLACES[place].enemies)
+  return PLACES[id].enemies.filter((kind) => !seen.includes(kind))
 }
 
 export function stageName(stage: number): string {

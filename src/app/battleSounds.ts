@@ -11,7 +11,7 @@ export function battleSound(e: BattleEvent): SoundName | null {
     case 'skill': case 'special': return 'skill'
     case 'level-up': return 'level'
     case 'spawn': return e.role === 'normal' ? null : 'boss'
-    case 'revive': return 'boss'
+    case 'revive': case 'boss-act': return 'boss'
     case 'won': return 'won'
     case 'lost': return 'lost'
     default: return null

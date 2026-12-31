@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { createRng } from '../../src/core/rng'
-import { bossShards, nextMainBoss, placeAt, rollStage, stageName } from '../../src/core/stage'
+import { bossShards, newFoes, nextMainBoss, placeAt, rollStage, stageName } from '../../src/core/stage'
 import { PLACES } from '../../src/data/places'
 
 const rng = createRng(1)
@@ -82,4 +82,10 @@ test('이름: 침실, 주방, 거실을 지나면 침실 어려움', () => {
 
 test('보스 조각은 중간 보스 1개, 메인 보스 5개', () => {
   expect([bossShards('mid'), bossShards('main')]).toEqual([1, 5])
+})
+
+test('새 장소에 처음 온 스테이지에서만 새로 나올 적을 알려 준다', () => {
+  expect(newFoes(11)).toEqual(['dishes', 'delivery'])
+  expect(newFoes(21)).toEqual(['potato', 'remote'])
+  for (const stage of [1, 12, 20, 31, 41, 51]) expect(newFoes(stage), `${stage}스테이지`).toEqual([])
 })

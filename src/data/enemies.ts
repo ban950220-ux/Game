@@ -3,6 +3,7 @@ import { ENEMY, GUARD } from './balance'
 
 export interface EnemyDef {
   name: string
+  desc: string
   hp: number
   speed: number
   damage: number
@@ -25,15 +26,15 @@ export interface EnemyDef {
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  blanket: { name: '이불 유령', ...ENEMY.blanket },
-  dust: { name: '먼지 뭉치', ...ENEMY.dust },
-  ramen: { name: '야식 괴물', ...ENEMY.ramen },
-  bug: { name: '알림 벌레', ...ENEMY.bug },
-  dishes: { name: '설거지 탑', ...ENEMY.dishes },
-  plate: { name: '접시', ...ENEMY.plate },
-  delivery: { name: '배달 봉투', ...ENEMY.delivery },
-  potato: { name: '소파 감자', ...ENEMY.potato },
-  remote: { name: '리모컨 유령', ...ENEMY.remote },
+  blanket: { name: '이불 유령', desc: '느리지만 튼튼해요', ...ENEMY.blanket },
+  dust: { name: '먼지 뭉치', desc: '작고 여럿이 몰려와요', ...ENEMY.dust },
+  ramen: { name: '야식 괴물', desc: '그냥 두면 점점 커져요', ...ENEMY.ramen },
+  bug: { name: '알림 벌레', desc: '멀리서 알림을 던져요', ...ENEMY.bug },
+  dishes: { name: '설거지 탑', desc: '쓰러지면 접시 두 장으로 갈라져요', ...ENEMY.dishes },
+  plate: { name: '접시', desc: '작고 빨라요', ...ENEMY.plate },
+  delivery: { name: '배달 봉투', desc: '약하지만 아주 빨라요', ...ENEMY.delivery },
+  potato: { name: '소파 감자', desc: '쿠션이 있는 동안 절반만 아파해요', ...ENEMY.potato },
+  remote: { name: '리모컨 유령', desc: '곁에 있는 적을 빠르게 해요', ...ENEMY.remote },
 }
 
 export const BOSSES: Record<BossId, { name: string; desc: string }> = {

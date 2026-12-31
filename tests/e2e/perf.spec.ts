@@ -6,7 +6,8 @@ import { expect, open, strongDog, test } from './helpers'
 const CROWD = 100
 
 test('CPU를 4배 느리게 해도 적 100마리에서 초당 50장면이 나온다', async ({ page }) => {
-  await open(page, { dog: strongDog, bestStage: 9 }, { settings: { speed: 2, autoContinue: false } })
+  // 거실에는 리모컨 유령의 전파까지 있어 그릴 것이 가장 많다
+  await open(page, { dog: strongDog, bestStage: 22 }, { settings: { speed: 2, autoContinue: false } })
   await page.getByRole('button', { name: '바로 출전' }).click()
   await expect.poll(() => page.evaluate(() => window.guardDog!.session.battle.enemies.length)).toBeGreaterThan(0)
   const cdp = await page.context().newCDPSession(page)

@@ -190,7 +190,7 @@ export type BattleEvent =
   | { type: 'wave'; wave: number }
   | { type: 'spawn'; enemyId: number; kind: EnemyKind; role: EnemyRole; boss: BossId | null; element: Element; wave: number }
   | { type: 'shoot'; unit: UnitId }
-  | { type: 'hit'; enemyId: number; unit: UnitId; damage: number; crit: boolean; multiplier: number; x: number; y: number }
+  | { type: 'hit'; enemyId: number; unit: UnitId; damage: number; crit: boolean; multiplier: number; guarded: boolean; x: number; y: number }
   | { type: 'kill'; enemyId: number; kind: EnemyKind; role: EnemyRole; x: number; y: number }
   | { type: 'revive'; enemyId: number; x: number; y: number }
   /** 접시 쏟기, 돌진 예고, 되감기, 쿠션 세우기 */

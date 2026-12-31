@@ -36,7 +36,7 @@ interface Box {
 }
 
 /** 그려 두는 그림의 수. 넘으면 가장 오래 쓰지 않은 것부터 버린다 */
-const MAX_STAMPS = 240
+const MAX_STAMPS = 480
 /** 보이는 부분을 찾을 때 쓰는 그림 폭 */
 const SCAN = 128
 

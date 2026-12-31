@@ -1,13 +1,16 @@
 import { speedFactor } from '../core/battle/combat'
-import type { Battle, BattleEvent, BossId, Enemy, EnemyKind, Shot, UnitState } from '../core/battle/types'
+import { bossPace, hasteSources } from '../core/battle/foes'
+import type { Battle, BattleEvent, Enemy, Shot, UnitState } from '../core/battle/types'
+import { placeAt } from '../core/stage'
 import type { Element, UnitId } from '../core/types'
 import { SKILLS } from '../data/companions'
-import { FIELD } from '../data/balance'
+import { BOSS_ACT, FIELD } from '../data/balance'
 import { ELEMENTS } from '../data/elements'
-import { BOSSES } from '../data/enemies'
+import { BOSSES, ENEMIES } from '../data/enemies'
 import { SPECIALS } from '../data/specials'
 import { formatNumber } from '../ui/format'
 import { ELEMENT_ICONS } from './elementIcons'
+import { BOSS_LINES, foeSprite, lookOf, roomSprite } from './foeLook'
 import { dogSprite, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites'
 
 /** 전투 그림의 기준 크기. 실제 화면에는 비율대로 늘려 그린다. */
@@ -22,7 +25,10 @@ const CREAM = '#fffaf0'
 const CUSHIONS = [['#f2b84b', '#d4a357'], ['#a99be8', '#9b8dd1'], ['#5fb7c4', '#62a3b5'], ['#ef7f92', '#d2778e']] as const
 /** 방어선 체력이 이 아래면 강아지가 걱정한다 */
 const WORRY_BELOW = 0.3
+/** 위쪽 막대가 이 높이까지 가린다. 보스의 머리가 가려지는 동안은 체력과 이름을 발밑에 둔다 */
+const HUD_BOTTOM = 124
 const MAX_NUMBERS = 36
+const MAX_HASTE_RINGS = 5
 const MERGE_NUMBERS_WITHIN = 0.14
 
 /** 화면 높이에 맞춘 배치. 크게 볼 때는 같은 전장을 위아래로 길게 편다. */
@@ -53,16 +59,8 @@ function layoutFor(height: number): Layout {
 }
 
 const UNIT_SIZE: Record<UnitId, number> = { dog: 168, cat: 94, owl: 94, chick: 94, mole: 96, sparrow: 96, worm: 96 }
-/** 적 반지름의 몇 배로 그릴지 */
-const ENEMY_SIZE: Record<EnemyKind, number> = {
-  blanket: 3.8, dust: 3.2, ramen: 4.2, bug: 4.7, dishes: 3.8, plate: 3.4, delivery: 4, potato: 3.8, remote: 4.4,
-}
-const BOSS_SIZE: Record<BossId, number> = {
-  'five-more-minutes': 3.1, 'warm-blanket-king': 3.6, 'do-it-later': 3.8, 'night-rider': 3.9, 'one-more-episode': 3.8, 'cozy-sofa': 3.8,
-}
-
 type Fx =
-  | { kind: 'number'; at: number; x: number; y: number; enemyId: number; damage: number; crit: boolean; multiplier: number }
+  | { kind: 'number'; at: number; x: number; y: number; enemyId: number; damage: number; crit: boolean; multiplier: number; guarded: boolean }
   | { kind: 'burst'; at: number; x: number; y: number; color: string; size: number }
   | { kind: 'ring'; at: number; x: number; y: number; color: string; size: number }
   | { kind: 'beam'; at: number; x: number; y: number; toX: number; toY: number; color: string; size: number }
@@ -94,6 +92,8 @@ export class BattleView {
   private readonly biteAt = new Map<number, number>()
   private readonly shotAt = new Map<UnitId, number>()
   private readonly callout = new Map<UnitId, { text: string; at: number }>()
+  /** 움직이는 보스가 하는 말 */
+  private readonly said = new Map<number, { text: string; at: number }>()
   private wallHitAt = -9
   private numberSide = 0
   /** 한 번 그려 둔 배지, 막대, 쿠션과 그때의 화면 배율 */
@@ -134,7 +134,11 @@ export class BattleView {
           break
         case 'revive':
           this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#ffd84d', size: 90 })
-          this.banner = { text: '5분만 더...', at: now }
+          this.banner = { text: BOSS_LINES['five-more-minutes']!, at: now }
+          break
+        case 'boss-act':
+          this.said.set(e.enemyId, { text: BOSS_LINES[e.boss]!, at: now })
+          if (e.boss === 'one-more-episode') this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#4aa3f0', size: 90 })
           break
         case 'special':
           if (e.unit === 'chick') this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#f0603a', size: e.radius })
@@ -156,13 +160,14 @@ export class BattleView {
       last.damage += e.damage
       last.crit ||= e.crit
       last.multiplier = Math.max(last.multiplier, e.multiplier)
+      last.guarded &&= e.guarded
       return
     }
     // 이어지는 숫자가 겹치지 않게 번갈아 좌우로 벌린다
     this.numberSide = (this.numberSide + 1) % 3
     this.fx.push({
       kind: 'number', at: now, x: e.x + (this.numberSide - 1) * 15, y: this.at.toY(e.y) - 14 - (this.numberSide % 2) * 9,
-      enemyId: e.enemyId, damage: e.damage, crit: e.crit, multiplier: e.multiplier,
+      enemyId: e.enemyId, damage: e.damage, crit: e.crit, multiplier: e.multiplier, guarded: e.guarded,
     })
   }
 
@@ -200,9 +205,11 @@ export class BattleView {
     this.fx = this.fx.filter((f) => now - f.at < LIFE[f.kind])
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     ctx.lineJoin = ctx.lineCap = 'round'
-    if (scene.height === VIEW.height) this.bank.draw(ctx, 'bedroom', 0, 0, VIEW.width, scale)
-    else this.tallRoom(ctx, scene)
+    const { id: place } = placeAt(b.plan.stage)
+    if (scene.height === VIEW.height) this.bank.draw(ctx, roomSprite(place, false), 0, 0, VIEW.width, scale)
+    else this.tallRoom(ctx, roomSprite(place, true), scene)
     this.drawZones(ctx, b)
+    this.drawHaste(ctx, b, scale, now)
     const tint = this.fx.findLast((f) => f.kind === 'tint')
     if (tint && !this.calm) {
       ctx.globalAlpha = 0.28 * (1 - (now - tint.at) / LIFE.tint)
@@ -234,14 +241,15 @@ export class BattleView {
     this.hitAt.clear()
     this.biteAt.clear()
     this.callout.clear()
+    this.said.clear()
     this.banner.at = -9
   }
 
   /** 긴 방 그림을 화면 높이에 맞춰 늘린다. */
-  private tallRoom(ctx: CanvasRenderingContext2D, { height, scale }: Scene): void {
+  private tallRoom(ctx: CanvasRenderingContext2D, name: string, { height, scale }: Scene): void {
     ctx.save()
     ctx.scale(1, height / TALL_ROOM_HEIGHT)
-    this.bank.draw(ctx, 'bedroom-tall', 0, 0, VIEW.width, scale)
+    this.bank.draw(ctx, name, 0, 0, VIEW.width, scale)
     ctx.restore()
   }
 
@@ -260,30 +268,81 @@ export class BattleView {
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, scale: number, now: number): void {
     const boss = e.role !== 'normal'
+    const { size: rate, tall, gait, pace = 6 } = lookOf(e)
     // 4%씩 커진다. 그래야 미리 그려 둔 그림을 여러 적이 함께 쓴다
     const growth = Math.round((1 + (e.maxHp / e.baseHp - 1) * 0.5) * 25) / 25
-    const size = e.radius * (e.boss ? BOSS_SIZE[e.boss] : ENEMY_SIZE[e.kind]) * growth * this.at.enemyScale
+    const size = e.radius * rate * growth * this.at.enemyScale
     const still = speedFactor(e) === 0
-    const phase = now * (e.kind === 'dust' ? 11 : 6) + e.id * 1.7
-    const hop = still || this.calm ? 0 : e.kind === 'dust' ? Math.abs(Math.sin(phase)) * 5 : e.kind === 'bug' ? 6 + Math.sin(phase) * 4 : 0
+    const phase = now * pace + e.id * 1.7
+    const hop = still || this.calm ? 0 : gait === 'scurry' ? Math.abs(Math.sin(phase)) * 5 : gait === 'float' ? 6 + Math.sin(phase) * 4 : 0
     const bite = Math.max(0, 1 - (now - (this.biteAt.get(e.id) ?? -9)) / 0.18)
     const hit = !boss && now - (this.hitAt.get(e.id) ?? -9) < 0.07
     const foot = this.at.toY(e.y) + e.radius * 0.95 - hop + bite * 10
-    const name = `${e.boss ?? e.kind}-${e.element}`
+    const name = foeSprite(e)
+    const revving = bossPace(e) === 0 && !still
+    if (revving) this.drawLane(ctx, e, now)
+    const x = e.x + (revving && !this.calm ? Math.sin(now * 70) * 2 : 0)
     const squash = still || this.calm ? 1 : 1 + Math.sin(phase) * 0.035
-    if (boss) this.standing(ctx, name, e.x, foot, size, scale, { squash })
+    if (boss) this.standing(ctx, name, x, foot, size, scale, { squash })
     else this.bank.drawMany(ctx, name, e.x, foot, size, scale, squash, hit)
 
-    const tall = e.boss === 'warm-blanket-king' ? 1.9 : e.boss ? 1.6 : e.kind === 'ramen' ? 2 : 1.35
-    const top = this.at.toY(e.y) - e.radius * tall * growth * this.at.enemyScale - hop
-    this.drawStatus(ctx, e, top, now)
+    const y = this.at.toY(e.y)
+    const head = y - e.radius * tall * growth * this.at.enemyScale - hop
+    const top = boss && head < HUD_BOTTOM ? y + e.radius + 38 : head
+    this.drawStatus(ctx, e, head, now)
     const width = boss ? 84 : Math.max(24, e.radius * 1.7)
     if (boss || e.hp < e.maxHp) {
       const h = boss ? 9 : 6
       this.drawBar(ctx, e.x - width / 2, top - h, width, h, e.hp / e.maxHp, boss ? '#ff9d3d' : '#e5484d', scale)
     }
-    if (e.boss) label(ctx, BOSSES[e.boss].name, e.x, top - 14, 15, '#ffe0a8')
+    if (e.boss) {
+      const said = this.said.get(e.id)
+      if (said && now - said.at < 1.2) label(ctx, said.text, e.x, top - 14, 22, '#fff3c4', 5)
+      else label(ctx, BOSSES[e.boss].name, e.x, top - 14, 15, '#ffe0a8')
+    }
     this.drawElement(ctx, e.element, e.x - width / 2 - 2, top - (boss ? 4.5 : 3), boss ? 11 : 7.5, scale)
+  }
+
+  /** 리모컨 유령이 적을 빠르게 하는 자리. 많으면 겹쳐서 알아보기 어려우므로 방어선에 가까운 몇만 그린다 */
+  private drawHaste(ctx: CanvasRenderingContext2D, b: Battle, scale: number, now: number): void {
+    for (const e of hasteSources(b).sort((p, q) => q.y - p.y).slice(0, MAX_HASTE_RINGS)) {
+      const r = ENEMIES[e.kind].haste!.radius
+      const half = r * this.at.flat
+      ctx.globalAlpha = this.calm ? 0.8 : 0.65 + Math.sin(now * 5 + e.id) * 0.25
+      this.stamp(ctx, 'haste', e.x - r - 2, this.at.toY(e.y) - half - 2, r * 2 + 4, half * 2 + 4, scale, (c) => {
+        c.translate(r + 2, half + 2)
+        c.strokeStyle = '#ffe45c'
+        c.fillStyle = 'rgba(255,228,92,.16)'
+        c.lineWidth = 3
+        c.setLineDash([11, 9])
+        c.beginPath()
+        c.ellipse(0, 0, r, half, 0, 0, Math.PI * 2)
+        c.fill()
+        c.stroke()
+      })
+    }
+    ctx.globalAlpha = 1
+  }
+
+  /** 배달 대왕이 달려들 길을 미리 보여 준다. */
+  private drawLane(ctx: CanvasRenderingContext2D, e: Enemy, now: number): void {
+    const { pace, dash } = BOSS_ACT.rider
+    const from = this.at.toY(e.y)
+    const to = this.at.toY(Math.min(FIELD.wallY, e.y + e.speed * pace * dash)) + e.radius
+    const w = e.radius * 1.5
+    ctx.fillStyle = 'rgba(229,72,77,.3)'
+    ctx.beginPath()
+    ctx.roundRect(e.x - w / 2, from, w, to - from, 14)
+    ctx.fill()
+    ctx.strokeStyle = '#fffaf0'
+    ctx.lineWidth = 5
+    ctx.beginPath()
+    for (let y = from + e.radius + (this.calm ? 12 : (now * 60) % 24); y < to - 10; y += 24) {
+      ctx.moveTo(e.x - 15, y)
+      ctx.lineTo(e.x, y + 10)
+      ctx.lineTo(e.x + 15, y)
+    }
+    ctx.stroke()
   }
 
   private drawElement(ctx: CanvasRenderingContext2D, element: Element, x: number, y: number, r: number, scale: number): void {
@@ -621,8 +680,8 @@ function drawShot(ctx: CanvasRenderingContext2D, s: Shot, lead: number, at: Layo
 
 function drawNumber(ctx: CanvasRenderingContext2D, f: Extract<Fx, { kind: 'number' }>, y: number, pop: number): void {
   const [color, size] = f.crit ? ['#ff8a5c', 21] as const
-    : f.multiplier > 1 ? ['#ffd84d', 18] as const
-    : f.multiplier < 1 ? ['#c9c0d8', 13] as const
+    : f.multiplier > 1 && !f.guarded ? ['#ffd84d', 18] as const
+    : f.multiplier < 1 || f.guarded ? ['#c9c0d8', 13] as const
     : ['#ffffff', 15] as const
   label(ctx, formatNumber(Math.max(1, f.damage)) + (f.crit ? '!' : ''), f.x, y, size * pop, color)
 }

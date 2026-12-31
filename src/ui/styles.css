@@ -15,8 +15,6 @@
   --blue: #3f94e0;
   --green: #5fd08a;
   --floor: #d19a63;
-  /* 방 그림(bedroom.svg)과 이어지는 마루. 널 두 장(폭 120)이 한 무늬이고, 그림 가운데에 맞췄다 */
-  --planks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='460' viewBox='0 0 120 460'%3E%3Cpath fill='%23d9a56f' d='M0 0h120v460H0z'/%3E%3Cpath fill='%23d19a63' d='M30 0h60v460H30z'/%3E%3Cpath stroke='%23b57f4c' stroke-width='3' d='M30 0v460M90 0v460'/%3E%3C/svg%3E");
   --line: 3px solid var(--ink);
   --body: Pretendard, sans-serif;
 }
@@ -49,7 +47,11 @@ img { object-fit: contain; }
 .splash button { padding: 10px 20px; background: var(--yellow); }
 
 /* 전투 */
-.battle { position: relative; flex: none; height: min(calc(min(100vw, 480px) * 460 / 420), 54dvh); background: var(--planks) center / auto 100% repeat-x var(--floor); border-bottom: var(--line); }
+.battle { position: relative; flex: none; height: min(calc(min(100vw, 480px) * 460 / 420), 54dvh); background: var(--floor) center / auto 100% repeat-x; border-bottom: var(--line); }
+/* 방 그림 옆 빈 곳을 채우는 바닥. 무늬가 그림과 이어지게 맞춰져 있다(tools/sprites/build.py) */
+.battle[data-place=bedroom] { background-image: url('../assets/floors/bedroom.svg'); }
+.battle[data-place=kitchen] { background-image: url('../assets/floors/kitchen.svg'); }
+.battle[data-place=living] { background-image: url('../assets/floors/living.svg'); }
 .stage { position: relative; height: 100%; aspect-ratio: 420 / 460; margin: 0 auto; }
 .stage canvas { display: block; width: 100%; height: 100%; }
 .wide .battle { height: 100dvh; border: 0; }
@@ -101,6 +103,10 @@ img { object-fit: contain; }
 .foes { display: flex; gap: 26px; margin-top: 3px; }
 .foes dt { font: 13px var(--body); color: var(--soft); }
 .foes dd { display: flex; gap: 10px; margin-top: 3px; }
+.fresh { display: grid; gap: 4px; margin-top: 8px; }
+.fresh li { display: flex; align-items: center; gap: 8px; font: 14px/1.3 var(--body); color: var(--soft); }
+.fresh img { width: 38px; height: 38px; }
+.fresh b { font: 16px Jua, sans-serif; color: var(--ink); }
 .named { display: flex; align-items: center; gap: 4px; font-size: 17px; }
 .boss-line { display: flex; align-items: center; gap: 7px; margin-top: 7px; font-size: 14px; line-height: 1.3; }
 .boss-line svg { flex: none; }
