@@ -14,6 +14,8 @@ export interface CompareJob {
   /** 그 스테이지의 적에게 맞춘 힘의 배수 */
   power: number
   seeds: number
+  level?: number
+  star?: number
   gun?: BattleInput['gun']
   boss?: BossId
 }
@@ -26,12 +28,12 @@ export interface CompareResult {
 }
 
 /** 같은 힘으로 여러 판을 해서 팀, 총, 장소, 보스의 차이만 본다. */
-export function compare({ stage, team, power, seeds, gun, boss }: CompareJob): CompareResult {
+export function compare({ stage, team, power, seeds, level = 40, star = 3, gun, boss }: CompareJob): CompareResult {
   const total = { won: 0, waves: 0, minutes: 0 }
   for (let seed = 1; seed <= seeds; seed++) {
     const rolled = rollStage(stage, createRng(seed))
     const plan: StagePlan = boss ? { ...rolled, mainBoss: { id: boss, element: createRng(seed + 1e6).pick(ELEMENT_IDS) } } : rolled
-    const b = createBattle({ seed, plan, gun, rerolls: 2, wallHp: 60 * power * ENEMY_DAMAGE.perStage ** (stage - 1), units: unitsAt(team, stage, power) })
+    const b = createBattle({ seed, plan, gun, rerolls: 2, wallHp: 60 * power * ENEMY_DAMAGE.perStage ** (stage - 1), units: unitsAt(team, power * ENEMY_HP.perStage ** (stage - 1), level, star) })
     while (b.status === 'running' || b.status === 'choosing') {
       if (b.status === 'running') step(b)
       else pickCard(b, autoPick(b.offers, 'balanced'))
@@ -44,11 +46,9 @@ export function compare({ stage, team, power, seeds, gun, boss }: CompareJob): C
   return { winRate: total.won / seeds, waves: total.waves / seeds, minutes: total.minutes / seeds }
 }
 
-function unitsAt(team: CompanionId[], stage: number, power: number): UnitStats[] {
-  const scale = power * ENEMY_HP.perStage ** (stage - 1)
-  const level = 40
+function unitsAt(team: CompanionId[], scale: number, level: number, star: number): UnitStats[] {
   return (['dog', ...team] as const).map((id) => ({
-    ...UNIT[id], id, element: UNITS[id].element, level, star: 3,
+    ...UNIT[id], id, element: UNITS[id].element, level, star,
     attack: UNIT[id].attack * scale, skills: unlockedSkills(id, level),
   }))
 }

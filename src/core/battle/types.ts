@@ -37,11 +37,12 @@ export interface BattleInput {
   gun?: 'single' | 'spread'
 }
 
-export type StatusKind = 'slow' | 'freeze' | 'stun' | 'sleep' | 'root' | 'burn' | 'mark' | 'push'
+/** bubble은 비눗방울에 갇힌 것 */
+export type StatusKind = 'slow' | 'freeze' | 'stun' | 'sleep' | 'bubble' | 'root' | 'burn' | 'mark'
 
 /** 적에게 걸린 상태. burn은 초당 피해, slow는 줄어드는 속도 비율, mark는 더 받는 피해 비율을 value에 담는다. */
 export interface ActiveStatus {
-  kind: Exclude<StatusKind, 'push'>
+  kind: StatusKind
   until: number
   value: number
   unit: UnitId
@@ -105,6 +106,8 @@ export interface Zone {
   y: number
   radius: number
   dps: number
+  /** 안에 있는 적이 느려지는 비율 */
+  slow: number
   until: number
   nextTick: number
 }
@@ -182,6 +185,8 @@ export interface Battle {
   /** 이번 판에 받은 다시 뽑기 수 */
   rerolls: number
   rerollsLeft: number
+  /** 이번 판에 쓰러뜨린 적의 수 */
+  kills: number
   /** 이번 판에만 붙는 공격력, 공격 속도 배수 */
   buffs: { attack: number; speed: number }
 }

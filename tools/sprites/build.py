@@ -21,6 +21,10 @@ UNITS = {
     'mole': (c.mole, 78, 180),
     'sparrow': (c.sparrow, 66, 170),
     'worm': (c.worm, 76, 175),
+    'raccoon': (c.raccoon, 76, 175),
+    'gorilla': (c.gorilla, 82, 180),
+    'turtle': (c.turtle, 65, 170),
+    'vacuum': (c.vacuum, 46, 175),
 }
 # 가운데가 (0, 0)인 그림: (그리는 함수, 담을 폭)
 ITEMS = {

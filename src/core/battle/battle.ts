@@ -2,10 +2,10 @@ import { COMBAT, FIELD, ITEM, LINK, MAIN_BOSS, MID_BOSS, SKILL_TIMING, WAVE } fr
 import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
-import { applyStatus, damageEnemy, distance, inField, isDisabled, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
+import { applyStatus, attackOf, damageEnemy, distance, inField, isDisabled, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
 import { actBosses, bossPace, hasteFactor, hasteSources, splitOnDeath } from './foes'
 import { updateSkills, updateZones } from './skills'
-import { burstOnKill, cheerSpeed, healWall, holdWall, wardFactor } from './specials'
+import { burstOnKill, cheerSpeed, emptyDustbin, healWall, holdWall, shellUp, slipFactor, wardFactor } from './specials'
 import type { Battle, BattleEvent, BattleInput, Enemy, UnitState } from './types'
 import { updateWaves } from './waves'
 
@@ -46,6 +46,7 @@ export function createBattle(input: BattleInput): Battle {
     offers: [],
     rerolls: input.rerolls,
     rerollsLeft: input.rerolls,
+    kills: 0,
     buffs: { attack: 1, speed: 1 },
   }
 }
@@ -68,6 +69,7 @@ export function step(b: Battle): BattleEvent[] {
   const events: BattleEvent[] = []
   b.time += DT
   updateWaves(b, events)
+  if (events.some((e) => e.type === 'wave')) shellUp(b, events)
   moveEnemies(b, events)
   actBosses(b, DT, events)
   if (b.wallHp <= 0 && !holdWall(b, events)) {
@@ -94,6 +96,7 @@ export function step(b: Battle): BattleEvent[] {
 
 function moveEnemies(b: Battle, events: BattleEvent[]): void {
   const ghosts = hasteSources(b)
+  const slip = slipFactor(b)
   for (const e of b.enemies) {
     const def = ENEMIES[e.kind]
     e.age += DT
@@ -106,7 +109,7 @@ function moveEnemies(b: Battle, events: BattleEvent[]): void {
     const stopY = def.stopY ?? FIELD.wallY
     e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * bossPace(e) * hasteFactor(ghosts, e) * wardFactor(b, e) * DT)
     if (e.y < stopY) continue
-    e.attackIn -= DT
+    e.attackIn -= DT / slip
     if (e.attackIn > 0) continue
     e.attackIn += COMBAT.enemyAttackEvery
     if (b.time < b.safeUntil) continue
@@ -167,7 +170,7 @@ function fire(
     y: unit.y,
     vx: Math.cos(angle) * COMBAT.shotSpeed,
     vy: Math.sin(angle) * COMBAT.shotSpeed,
-    damage: unit.attack * b.buffs.attack * o.power,
+    damage: attackOf(b, unit) * o.power,
     crit: b.rng.next() < unit.critChance,
     pierce: o.pierce,
     range: o.range,
@@ -211,10 +214,13 @@ function removeDead(b: Battle, events: BattleEvent[]): void {
     events.push({ type: 'kill', enemyId: e.id, kind: e.kind, role: e.role, x: e.x, y: e.y })
     return false
   })
+  const killed = dead.filter((e) => e.hp <= 0)
+  const before = b.kills
+  b.kills += killed.length
   // 터져서 새로 쓰러진 적은 다음 칸에 정리한다
-  for (const e of dead) {
-    if (e.hp > 0) continue
+  for (const e of killed) {
     burstOnKill(b, e, events)
     splitOnDeath(b, e)
   }
+  emptyDustbin(b, before, events)
 }

@@ -1,6 +1,7 @@
-import { FIELD, SPECIAL } from '../../data/balance'
+import { FIELD, LINK, SPECIAL } from '../../data/balance'
 import type { CompanionId } from '../types'
-import { damageEnemy, distance, onScreen } from './combat'
+import { attackOf, damageEnemy, distance, onScreen, passiveTotal, targetsByWall } from './combat'
+import { onLine } from './skills'
 import type { Battle, BattleEvent, Enemy, UnitState } from './types'
 
 const OPEN = 3
@@ -13,11 +14,47 @@ function holder(b: Battle, id: CompanionId): UnitState | undefined {
 
 const valueFor = (unit: UnitState, [star3, star5]: readonly [number, number]) => (unit.star >= STRONG ? star5 : star3)
 
-/** 부엉이 '얼음 결계': 방어선 앞에서의 속도 비율 */
+/** 방어선 앞에서의 속도 비율. 부엉이 '얼음 결계'와 링크 '진흙탕' */
 export function wardFactor(b: Battle, e: Enemy): number {
-  if (e.y < FIELD.wallY - SPECIAL.owl.depth) return 1
-  const owl = holder(b, 'owl')
-  return owl ? 1 - valueFor(owl, SPECIAL.owl.slow) : 1
+  const left = FIELD.wallY - e.y
+  const owl = left <= SPECIAL.owl.depth ? holder(b, 'owl') : undefined
+  const mud = left <= LINK.mud.depth ? passiveTotal(b, 'mud') : 0
+  return (owl ? 1 - valueFor(owl, SPECIAL.owl.slow) : 1) * (1 - mud)
+}
+
+/** 빨래 너구리 '미끌미끌 바닥': 적이 방어선을 때리는 간격의 배수 */
+export function slipFactor(b: Battle): number {
+  const raccoon = holder(b, 'raccoon')
+  return raccoon ? 1 + valueFor(raccoon, SPECIAL.raccoon.slip) : 1
+}
+
+/** 고릴라 코치 '근성': 방어선이 위태로울 때 팀 공격력의 배수 */
+export function grit(b: Battle): number {
+  if (b.wallHp >= b.wallMaxHp * SPECIAL.gorilla.below) return 1
+  const gorilla = holder(b, 'gorilla')
+  return gorilla ? 1 + valueFor(gorilla, SPECIAL.gorilla.attack) : 1
+}
+
+/** 거북이 러너 '느려도 끝까지': 웨이브가 시작할 때 보호막 */
+export function shellUp(b: Battle, events: BattleEvent[]): void {
+  const turtle = holder(b, 'turtle')
+  if (!turtle) return
+  b.shield = Math.max(b.shield, b.wallMaxHp * valueFor(turtle, SPECIAL.turtle.shield))
+  events.push({ type: 'special', unit: 'turtle', x: turtle.x, y: turtle.y, radius: 0 })
+}
+
+/** 로봇청소기 '먼지통 비우기': 정해진 수를 잡을 때마다 가까운 적 쪽으로 한 줄을 쓴다. */
+export function emptyDustbin(b: Battle, before: number, events: BattleEvent[]): void {
+  const vacuum = holder(b, 'vacuum')
+  if (!vacuum) return
+  const { every, power, radius } = SPECIAL.vacuum
+  const full = valueFor(vacuum, every)
+  const all = targetsByWall(b)
+  if (Math.floor(b.kills / full) === Math.floor(before / full) || !all[0]) return
+  events.push({ type: 'special', unit: 'vacuum', x: all[0].x, y: all[0].y, radius })
+  for (const e of onLine(all, vacuum, all[0], radius)) {
+    damageEnemy(b, e, attackOf(b, vacuum) * power, { unit: 'vacuum', element: vacuum.element, crit: false }, events)
+  }
 }
 
 /** 참새 '짹짹 신호': 팀 전체의 공격 속도 보너스 */
@@ -44,7 +81,7 @@ export function burstOnKill(b: Battle, dead: Enemy, events: BattleEvent[]): void
   events.push({ type: 'special', unit: 'chick', x: dead.x, y: dead.y, radius })
   for (const e of b.enemies) {
     if (!onScreen(e) || distance(e, dead) > radius) continue
-    damageEnemy(b, e, chick.attack * b.buffs.attack * power, { unit: 'chick', element: chick.element, crit: false }, events)
+    damageEnemy(b, e, attackOf(b, chick) * power, { unit: 'chick', element: chick.element, crit: false }, events)
   }
 }
 

@@ -3,6 +3,7 @@ import { SKILLS, type PassiveStat } from '../../data/companions'
 import { elementMultiplier } from '../element'
 import type { Element, UnitId } from '../types'
 import { isGuarded } from './foes'
+import { grit } from './specials'
 import type { Battle, BattleEvent, Enemy, StatusKind, UnitState } from './types'
 
 export interface Source {
@@ -16,7 +17,8 @@ export function damageEnemy(b: Battle, e: Enemy, amount: number, by: Source, eve
   const multiplier = elementMultiplier(by.element, e.element)
   const boss = e.role === 'normal' ? 1 : 1 + passiveTotal(b, 'bossDamage')
   const frozen = isFrozen(e) ? 1 + passiveTotal(b, 'frozenDamage') : 1
-  const marked = 1 + (e.statuses.find((s) => s.kind === 'mark')?.value ?? 0)
+  // 여럿이 표시해도 가장 큰 것만 듣는다
+  const marked = 1 + e.statuses.reduce((max, s) => (s.kind === 'mark' ? Math.max(max, s.value) : max), 0)
   const guarded = isGuarded(e)
   const damage = amount * multiplier * boss * frozen * marked * (guarded ? GUARD : 1) * (by.crit ? COMBAT.critMultiplier : 1)
   e.hp -= damage
@@ -49,16 +51,12 @@ export function applyStatus(
 ): void {
   const control = e.role === 'normal' ? 1 : BOSS_CONTROL
   const { kind, value = 0 } = status
-  if (kind === 'push') {
-    e.y = Math.max(FIELD.sightY, e.y - value * control)
-    return
-  }
   const burn = kind === 'burn'
   const holdsBack = !burn && kind !== 'mark'
   const next = {
     kind,
     until: b.time + status.duration * (holdsBack ? control : 1),
-    value: burn ? value * unit.attack * b.buffs.attack * scale : value,
+    value: burn ? value * attackOf(b, unit) * scale : value,
     unit: unit.id,
     element: unit.element,
     nextTick: b.time + SKILL_TIMING.tickEvery,
@@ -67,6 +65,14 @@ export function applyStatus(
   if (old) Object.assign(old, next, { nextTick: old.nextTick })
   else e.statuses.push(next)
 }
+
+/** 위로 밀어낸다. 화면 밖으로는 나가지 않고, 보스는 덜 밀린다. */
+export function pushBack(e: Enemy, by: number): void {
+  e.y = Math.min(e.y, Math.max(FIELD.sightY, e.y - by * (e.role === 'normal' ? 1 : BOSS_CONTROL)))
+}
+
+/** 이번 판에 붙은 것까지 더한 공격력 */
+export const attackOf = (b: Battle, unit: UnitState) => unit.attack * b.buffs.attack * grit(b)
 
 /** 끝난 상태를 지우고 지속 피해를 준다. */
 export function updateStatuses(b: Battle, events: BattleEvent[]): void {
@@ -83,8 +89,9 @@ export function updateStatuses(b: Battle, events: BattleEvent[]): void {
 
 const isFrozen = (e: Enemy) => e.statuses.some((s) => s.kind === 'freeze')
 
-/** 얼거나 기절하거나 잠들면 움직이지도 때리지도 못한다. */
-export const isDisabled = (e: Enemy) => e.statuses.some((s) => s.kind === 'freeze' || s.kind === 'stun' || s.kind === 'sleep')
+const HELD: StatusKind[] = ['freeze', 'stun', 'sleep', 'bubble']
+/** 얼거나 기절하거나 잠들거나 방울에 갇히면 움직이지도 때리지도 못한다. */
+export const isDisabled = (e: Enemy) => e.statuses.some((s) => HELD.includes(s.kind))
 
 /** 움직이지 못하면 0, 느려지면 그만큼 줄어든 속도 비율. */
 export function speedFactor(e: Enemy): number {

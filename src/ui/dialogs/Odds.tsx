@@ -1,12 +1,14 @@
+import { COMPANION_IDS } from '../../core/types'
 import { GACHA, STAR } from '../../data/balance'
-import { GRADES } from '../../data/items'
+import { GRADES, ITEMS } from '../../data/items'
 import { Dialog } from '../Dialog'
 import { useGame } from '../game-context'
 import { percent } from '../labels'
 
 const NAMES = { companion: '동료', item: '아이템', shards: '조각 묶음', gold: '골드 묶음' }
 const NOTES = {
-  companion: '여섯 동료가 같은 확률로 나와요', item: '여섯 가지 장비가 같은 확률로 나와요',
+  companion: `동료 ${COMPANION_IDS.length}명이 같은 확률로 나와요`,
+  item: `장비 ${Object.keys(ITEMS).length}가지가 같은 확률로 나와요`,
   shards: `가진 동료의 조각 ${GACHA.shards[0]}~${GACHA.shards[1]}개`, gold: `방치 ${GACHA.goldHours}시간치`,
 }
 

@@ -7,6 +7,7 @@ import type { Element, UnitId } from '../src/core/types'
 export const HUGE = 1e6
 const ELEMENT_OF: Record<UnitId, Element | null> = {
   dog: null, chick: 'fire', sparrow: 'wood', cat: 'electric', owl: 'water', worm: 'wood', mole: 'earth',
+  raccoon: 'water', gorilla: 'fire', turtle: 'earth', vacuum: 'electric',
 }
 
 export function makeUnit(id: UnitId, over: Partial<UnitStats> = {}): UnitStats {

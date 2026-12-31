@@ -1,16 +1,13 @@
 import type { Page } from '@playwright/test'
 import { newCompanion, newGame, type CompanionState, type GameState, type Settings } from '../../src/core/state'
-import type { CompanionId } from '../../src/core/types'
+import { COMPANION_IDS } from '../../src/core/types'
 
 export { expect, test } from '@playwright/test'
 
 export const KEY = 'guard-dog'
 
 export const friend = (over: Partial<CompanionState> = {}): CompanionState => ({ ...newCompanion(), ...over })
-export const everyone = (over: Partial<CompanionState> = {}) => {
-  const ids: CompanionId[] = ['chick', 'sparrow', 'cat', 'owl', 'worm', 'mole']
-  return Object.fromEntries(ids.map((id) => [id, friend(over)]))
-}
+export const everyone = (over: Partial<CompanionState> = {}) => Object.fromEntries(COMPANION_IDS.map((id) => [id, friend(over)]))
 export const strongDog = { attack: 60, speed: 40, crit: 30, wall: 60 }
 
 interface Options {

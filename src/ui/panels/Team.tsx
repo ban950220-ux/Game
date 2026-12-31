@@ -61,15 +61,13 @@ function Members({ onOpen }: { onOpen(id: CompanionId): void }) {
               <button class="face" onClick={() => onOpen(id)} aria-label={`${name} 자세히`}>
                 <img src={spriteUrl(id)} alt="" />
                 <ElementIcon element={element!} size={24} />
+                {match && <span class={`match ${match === '유리' ? 'good' : 'bad'}`}>{match}</span>}
                 {canStarUp(state, id) && <i class="dot" />}
                 <b>{name}</b>
                 <small>Lv.{c.level}</small>
                 <Stars count={c.star} />
               </button>
-              <div class="member-foot">
-                {match ? <span class={`match ${match === '유리' ? 'good' : 'bad'}`}>{match}</span> : <span>{on ? '출전' : '쉼'}</span>}
-                <Toggle label={`${name} 출전`} on={on} disabled={!on && team.length >= TEAM.size} onChange={(v) => toggle(id, v)} />
-              </div>
+              <Toggle label={`${name} 출전`} on={on} disabled={!on && team.length >= TEAM.size} onChange={(v) => toggle(id, v)} />
             </div>
           )
         })}

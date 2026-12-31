@@ -1,12 +1,13 @@
 /**
- * 같은 힘으로 붙여 차이만 본다: npm run compare -- places|bosses [판 수=120]
- * 이길 확률이 반쯤 되는 힘을 찾아, 기준과 얼마나 다른지 보여 준다.
+ * 같은 힘으로 붙여 차이만 본다: npm run compare -- places|bosses|team [판 수]
+ * places, bosses는 이길 확률이 반쯤 되는 힘을 찾아 견준다.
+ * team은 4명을 뽑는 모든 팀을 한 번씩 붙여, 그 동료가 낀 팀들의 평균을 견준다.
  */
 import { runSim } from './sim.mjs'
 
 const TEAM = ['owl', 'chick', 'cat', 'mole']
 const POWERS = [0.2, 0.26, 0.34, 0.44, 0.57, 0.74, 0.96]
-const MODES = {
+const ROWS = {
   places: [['침실', { stage: 4 }], ['주방', { stage: 14 }], ['거실', { stage: 24 }]],
   bosses: [
     ['5분만 더', { stage: 5, boss: 'five-more-minutes' }], ['이불 대왕', { stage: 5, boss: 'warm-blanket-king' }],
@@ -14,18 +15,54 @@ const MODES = {
     ['한 편만 더', { stage: 5, boss: 'one-more-episode' }], ['소파 대왕', { stage: 5, boss: 'cozy-sofa' }],
   ],
 }
+const FIRST_SIX = ['chick', 'sparrow', 'cat', 'owl', 'worm', 'mole']
+const COMPANIONS = [...FIRST_SIX, 'raccoon', 'gorilla', 'turtle', 'vacuum']
+// 처음 만났을 때와 다 자랐을 때
+const GROWN = [['10레벨 1성', { level: 10, star: 1, power: 0.8 }], ['40레벨 3성', { level: 40, star: 3, power: 0.6 }]]
 
-const [mode = 'places', seeds = '120'] = process.argv.slice(2)
-const rows = MODES[mode]
-const jobs = rows.flatMap(([, over]) => POWERS.map((power) => ({ team: TEAM, seeds: Number(seeds), power, ...over })))
-const results = await runSim('compare', 'compare', jobs)
+const percent = (n) => `${Math.round(n * 100)}%`
 
-console.log(`| | ${POWERS.map((p) => `힘 ${p}`).join(' | ')} | 반쯤 이기는 힘 | 한 판(분) |`)
-console.log(`|---|${POWERS.map(() => '---|').join('')}---|---|`)
-rows.forEach(([name], i) => {
-  const mine = results.slice(i * POWERS.length, (i + 1) * POWERS.length)
-  console.log(`| ${name} | ${mine.map((r) => `${Math.round(r.winRate * 100)}% ${r.waves.toFixed(1)}`).join(' | ')} | ${half(mine).toFixed(2)} | ${mine.at(-1).minutes.toFixed(1)} |`)
-})
+const [mode = 'places', seeds] = process.argv.slice(2)
+await (mode === 'team' ? compareTeams(Number(seeds ?? 24)) : compareRows(ROWS[mode], Number(seeds ?? 120)))
+
+async function compareRows(rows, seeds) {
+  const jobs = rows.flatMap(([, over]) => POWERS.map((power) => ({ team: TEAM, seeds, power, ...over })))
+  const results = await runSim('compare', 'compare', jobs)
+  console.log(`| | ${POWERS.map((p) => `힘 ${p}`).join(' | ')} | 반쯤 이기는 힘 | 한 판(분) |`)
+  console.log(`|---|${POWERS.map(() => '---|').join('')}---|---|`)
+  rows.forEach(([name], i) => {
+    const mine = results.slice(i * POWERS.length, (i + 1) * POWERS.length)
+    console.log(`| ${name} | ${mine.map((r) => `${percent(r.winRate)} ${r.waves.toFixed(1)}`).join(' | ')} | ${half(mine).toFixed(2)} | ${mine.at(-1).minutes.toFixed(1)} |`)
+  })
+}
+
+async function compareTeams(seeds) {
+  const teams = choose(COMPANIONS, 4)
+  const jobs = GROWN.flatMap(([, over]) => teams.map((team) => ({ team, seeds, stage: 14, ...over })))
+  const results = await runSim('compare', 'compare', jobs)
+  GROWN.forEach(([name], g) => {
+    const all = teams.map((team, i) => ({ team, ...results[g * teams.length + i] }))
+    const average = (of) => ({
+      waves: of.reduce((n, r) => n + r.waves, 0) / of.length, winRate: of.reduce((n, r) => n + r.winRate, 0) / of.length,
+    })
+    const base = average(all.filter((r) => r.team.every((id) => FIRST_SIX.includes(id))))
+    console.log(`\n${name}. 처음 여섯만으로 짠 팀의 평균: 승률 ${percent(base.winRate)}, 버틴 웨이브 ${base.waves.toFixed(2)}`)
+    console.log('| 낀 동료 | 승률 | 버틴 웨이브 | 처음 여섯과의 차이 |\n|---|---|---|---|')
+    for (const id of COMPANIONS) {
+      const mine = average(all.filter((r) => r.team.includes(id)))
+      console.log(`| ${id} | ${percent(mine.winRate)} | ${mine.waves.toFixed(2)} | ${((mine.waves / base.waves - 1) * 100).toFixed(1)}% |`)
+    }
+    const sorted = all.toSorted((a, b) => b.waves - a.waves)
+    for (const [label, list] of [['가장 강한 팀', sorted.slice(0, 3)], ['가장 약한 팀', sorted.slice(-3)]]) {
+      console.log(`${label}: ${list.map((r) => `${r.team.join('+')} ${r.waves.toFixed(1)}`).join(', ')}`)
+    }
+  })
+}
+
+function choose(list, n) {
+  if (n === 0) return [[]]
+  return list.flatMap((first, i) => choose(list.slice(i + 1), n - 1).map((rest) => [first, ...rest]))
+}
 
 /** 이길 확률이 50%가 되는 힘. 두 점 사이는 곧게 잇는다 */
 function half(list) {

@@ -164,6 +164,50 @@ def worm(r):
     r.line("M-2,-19 L2,-19",INK,4); r.line("M-8,4 C-3,9 3,9 8,4",INK,3)
     r.shape("M-62,28 L0,42 L62,28 L62,60 L0,76 L-62,60 Z",'#5db55c'); r.shape("M-56,24 C-34,20 -12,26 0,36 C12,26 34,20 56,24 L56,54 C34,50 12,56 0,66 C-12,56 -34,50 -56,54 Z",'#fffaf0'); r.line("M0,38 L0,64 M-44,34 L-14,40 M-44,44 L-14,50 M44,34 L14,40 M44,44 L14,50",'#c9b99b',3)
 
+def raccoon(r):
+    G='#9a8f9c'; D='#4f4459'; r.shadow(0,72,42,9)
+    r.shape("M24,58 C60,64 74,30 58,10 C44,8 50,38 22,40 Z",G); r.line("M50,18 L64,24 M46,34 L62,42",D,7)
+    r.shape(ell(0,46,31,27),G)
+    for f in(1,-1): r.push(fx=f); r.shape(ell(-34,-32,15,15),G); r.shape(ell(-34,-31,8,8),D,flat=True); r.pop()
+    r.shape(ell(0,-2,50,41),G); r.shape("M-50,2 C-38,-24 -10,-16 0,-6 C10,-16 38,-24 50,2 C40,22 14,16 0,8 C-14,16 -40,22 -50,2 Z",D,flat=True)
+    r.shape(ell(0,20,17,12),'#fffaf0',flat=True)
+    for f in(1,-1): r.shape(ell(-20*f,-1,8,9),'#ffffff',flat=True); r.shape(ell(-19*f,0,5,6.5),INK,flat=True)
+    r.shape(ell(0,13,7,5),INK,flat=True); r.line("M-7,24 C-3,28 3,28 7,24",INK,3)
+    r.shape("M-30,48 L30,48 L25,76 L-25,76 Z",'#4fa3ee')
+    for x,y,k in((-18,46,10),(-2,42,12),(16,46,10),(4,32,6)): r.shape(ell(x,y,k,k),'#e8f8ff',sw=3)
+    for f in(1,-1): r.shape(ell(31*f,58,9,9),G)
+
+def gorilla(r):
+    G='#5d5876'; r.shadow(0,78,56,10)
+    r.shape(ell(0,46,44,36),G)
+    for f in(1,-1): r.push(fx=f); r.shape(ell(-50,46,17,30),G); r.shape(ell(-42,0,11,12),'#d9b3a2'); r.pop()
+    r.shape(ell(0,-6,44,42),G); r.shape("M-32,-8 C-32,-24 -6,-24 0,-14 C6,-24 32,-24 32,-8 C38,28 -38,28 -32,-8 Z",'#e8c4b2',flat=True)
+    r.shape("M-44,-20 C-40,-58 40,-58 44,-20 C20,-30 -20,-30 -44,-20 Z",'#3b7dd8'); r.shape("M-30,-26 C-10,-32 10,-32 30,-26 L36,-14 C10,-22 -10,-22 -36,-14 Z",'#2f63ad')
+    for f in(1,-1): r.shape(ell(-14*f,-4,5.5,7),INK,flat=True); r.shape(ell(-14*f+2,-7,2.2,2.6),'#ffffff',flat=True)
+    r.line("M-12,12 C-6,18 6,18 12,12",INK,3.4); r.line("M-20,28 L0,46 L20,28",'#e5484d',4); r.shape(ell(0,50,9,8),'#ffd34d')
+
+def turtle(r):
+    S,L,G='#b9783f','#d9a062','#9ad36b'; r.shadow(0,64,50,9)
+    r.shape("M-58,30 C-62,-26 -30,-44 0,-44 C30,-44 62,-26 58,30 C54,52 -54,52 -58,30 Z",S)
+    for f in(1,-1): r.push(fx=f); r.line("M-55,2 L-36,8 M-55,28 L-36,26",dark(S,.3),3.4); r.pop()
+    for f in(1,-1):
+        r.push(fx=f); r.shape(ell(-19,50,12,12),G); r.shape("M-36,64 C-38,52 -28,50 -20,52 C-10,52 -6,56 -7,64 Z",'#fffaf0'); r.line("M-26,56 L-22,60",'#e5484d',3); r.pop()
+    r.shape("M-36,14 C-36,-14 36,-14 36,14 C38,44 24,56 0,56 C-24,56 -38,44 -36,14 Z",'#fbe6b4')
+    r.line("M-33,20 C-12,25 12,25 33,20 M-31,37 C-12,42 12,42 31,37",'#d9b26a',3.2)
+    for f in(1,-1): r.push(fx=f); r.shape("M-34,6 C-48,4 -60,16 -56,28 C-52,38 -40,32 -36,24 C-32,18 -28,10 -34,6 Z",G); r.pop()
+    r.shape("M31,-34 L50,-44 L46,-30 L52,-20 L31,-26 Z",'#e5484d')
+    r.shape(ell(0,-24,34,30),G); r.shape("M-33,-36 C-18,-46 18,-46 33,-36 L33,-25 C16,-35 -16,-35 -33,-25 Z",'#e5484d')
+    for f in(1,-1): r.shape(ell(-13*f,-17,6,8),INK,flat=True); r.shape(ell(-13*f+2,-20,2.4,2.8),'#ffffff',flat=True); r.shape(ell(-23*f,-8,5,3.4),'#f39a8b',flat=True)
+    r.line("M-8,-6 C-4,0 4,0 8,-6",INK,3)
+
+def vacuum(r):
+    r.shadow(0,40,62,14)
+    for f in(1,-1): r.push(fx=f); r.line("M-44,24 L-70,34 M-44,24 L-66,18 M-44,24 L-62,44",'#ffb03b',4); r.pop()
+    r.shape("M-58,0 C-58,-44 58,-44 58,0 L58,14 C58,54 -58,54 -58,14 Z",'#9aa8bd'); r.shape(ell(0,-3,58,34),'#f3f6fb')
+    r.shape(rr(-37,-20,74,34,16),'#26304f')
+    for x in(-15,15): r.shape(ell(x,-4,6,8.5),'#63f0e0',flat=True)
+    r.line("M-6,6 C-3,9.5 3,9.5 6,6",'#63f0e0',3)
+    r.line("M34,-28 L42,-54",'#7685a0',4); r.shape(ell(43,-57,7,7),'#ff5d6c')
 
 # 적은 속성마다 색이 다르다: (몸, 밝은 무늬, 강조)
 PALETTE = {

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { GACHA } from '../../src/data/balance'
 import { idleRate } from '../../src/core/economy'
 import { openWelcome, pullGacha, type Pull } from '../../src/core/gacha'
+import { COMPANION_IDS } from '../../src/core/types'
 import { newCompanion, newGame, type GameState } from '../../src/core/state'
 
 const game = (over: Partial<GameState> = {}, seed = 1): GameState => ({ ...newGame(0, seed), gems: 1e9, ...over })
@@ -20,16 +21,17 @@ test('표시 확률과 실제가 1%p 이내로 같다', () => {
   const pulls = pullMany(100_000).pulls.filter((p) => !(p.type === 'companion' && p.guaranteed))
   const share = (keep: (p: Pull) => boolean, of = pulls) => of.filter(keep).length / of.length
   const near = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThan(0.01)
-  near(share((p) => p.type === 'companion'), 0.1)
-  near(share((p) => p.type === 'item'), 0.35)
-  near(share((p) => p.type === 'shards'), 0.35)
-  near(share((p) => p.type === 'gold'), 0.2)
+  near(share((p) => p.type === 'companion'), GACHA.rates.companion)
+  near(share((p) => p.type === 'item'), GACHA.rates.item)
+  near(share((p) => p.type === 'shards'), GACHA.rates.shards)
+  near(share((p) => p.type === 'gold'), GACHA.rates.gold)
   const items = pulls.filter((p) => p.type === 'item')
   near(share((p) => p.type === 'item' && p.item.grade === 0, items), 0.75)
   near(share((p) => p.type === 'item' && p.item.grade === 1, items), 0.2)
   near(share((p) => p.type === 'item' && p.item.grade === 2, items), 0.05)
   expect(new Set(items.map((p) => p.type === 'item' && p.item.kind)).size).toBe(6)
-  expect(new Set(pulls.map((p) => p.type === 'companion' && p.id)).size).toBe(7)
+  const companions = pulls.filter((p) => p.type === 'companion')
+  for (const id of COMPANION_IDS) near(share((p) => p.type === 'companion' && p.id === id, companions), 1 / COMPANION_IDS.length)
 })
 
 test('50번째는 항상 골라둔 동료다', () => {

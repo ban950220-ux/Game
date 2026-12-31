@@ -26,6 +26,10 @@ export const UNIT = {
   owl: { attack: 7, attacksPerSec: 1, critChance: 0.05 },
   worm: { attack: 6, attacksPerSec: 1.2, critChance: 0.05 },
   mole: { attack: 10, attacksPerSec: 0.7, critChance: 0.05 },
+  raccoon: { attack: 7, attacksPerSec: 1.1, critChance: 0.05 },
+  gorilla: { attack: 10, attacksPerSec: 0.7, critChance: 0.05 },
+  turtle: { attack: 9, attacksPerSec: 0.8, critChance: 0.05 },
+  vacuum: { attack: 7, attacksPerSec: 1.1, critChance: 0.05 },
 }
 
 export const COMBAT = {
@@ -115,7 +119,10 @@ export const CARD = {
 /** 연타의 간격, 지속 피해가 들어가는 간격, 여러 발을 쏠 때 총알 사이 간격 */
 export const SKILL_TIMING = { hitEvery: 0.14, tickEvery: 0.5, shotSpread: 14 }
 
-/** power는 주인 공격력의 배수, cooldown과 duration은 초, slow의 value는 줄어드는 속도 비율 */
+/**
+ * power는 주인 공격력의 배수, cooldown과 duration은 초, slow의 value는 줄어드는 속도 비율.
+ * push는 위로 밀어내는 거리, gather는 모인 곳으로 끌어당기는 비율, depth는 방어선 앞의 거리
+ */
 export const SKILL = {
   dog1: { value: 1 },
   dog10: { value: 1 },
@@ -129,7 +136,7 @@ export const SKILL = {
   chick10: { cooldown: 6, power: 2.4, radius: 55 },
   chick25: { cooldown: 8, power: 3.4, radius: 26, status: { duration: 3, value: 0.5 } },
   chick40: { cooldown: 13, power: 6, radius: 110 },
-  mole1: { cooldown: 4, power: 2, status: { duration: 0, value: 45 } },
+  mole1: { cooldown: 4, power: 2, push: 45 },
   mole10: { cooldown: 7, power: 5.5 },
   mole25: { cooldown: 14, ratio: 0.12 },
   mole40: { cooldown: 15, power: 2, status: { duration: 1.2 } },
@@ -145,6 +152,22 @@ export const SKILL = {
   cat10: { cooldown: 6, power: 2.2, count: 3 },
   cat25: { value: 0.25 },
   cat40: { cooldown: 12, power: 2.6, radius: 90, status: { duration: 1.8 } },
+  raccoon1: { cooldown: 3.5, power: 2.4, status: { duration: 2.5, value: 0.4 } },
+  raccoon10: { cooldown: 8, power: 1.6, count: 3, status: { duration: 2 } },
+  raccoon25: { cooldown: 10, power: 0.8, radius: 70, duration: 5, slow: 0.45 },
+  raccoon40: { cooldown: 13, power: 1.8, push: 70 },
+  gorilla1: { cooldown: 4, power: 2.4, push: 70 },
+  gorilla10: { cooldown: 6.5, power: 1.6, radius: 60, status: { duration: 3, value: 0.5 } },
+  gorilla25: { value: 0.12 },
+  gorilla40: { cooldown: 12, power: 4, radius: 30, push: 110, status: { duration: 3, value: 0.6 } },
+  turtle1: { cooldown: 4, power: 2.2, count: 3 },
+  turtle10: { cooldown: 12, ratio: 0.09 },
+  turtle25: { cooldown: 9, power: 2.8, depth: 130, push: 90 },
+  turtle40: { cooldown: 16, seconds: 3.5 },
+  vacuum1: { cooldown: 4, power: 2.2, radius: 20 },
+  vacuum10: { cooldown: 7, power: 1.6, count: 3, status: { duration: 1.2 } },
+  vacuum25: { cooldown: 7, power: 1.3, hits: 5 },
+  vacuum40: { cooldown: 14, power: 1.8, gather: 0.75 },
 }
 
 /** 출전 준비와 결과 화면에서 저절로 넘어가기까지의 시간 */
@@ -164,6 +187,12 @@ export const LINK = {
   icyClaw: { bonus: 1, freeze: 0.6 },
   midnight: { cooldown: 11, power: 1.8, radius: 95, status: { duration: 3.5 } },
   vine: { cooldown: 10, power: 2.4, radius: 95, status: { duration: 3.5 } },
+  /** 방어선 앞 depth 안에서 slow만큼 느려진다 */
+  mud: { depth: 130, slow: 0.4 },
+  steam: { cooldown: 11, power: 1, status: { duration: 4, value: 0.25 } },
+  lava: { cooldown: 9, power: 4.5, radius: 50, status: { duration: 3, value: 0.6 } },
+  magnet: { cooldown: 11, power: 2, depth: 140, push: 80, shield: 0.1 },
+  overheat: { cooldown: 12, power: 7, radius: 125 },
 }
 
 /** 추천 팀을 고르는 점수. skillsPerSec는 스킬까지 더한 초당 공격 횟수를 어림한 값 */
@@ -181,12 +210,19 @@ export const SPECIAL = {
   worm: { mark: 0.15, duration: 4, bossRate: 2 },
   /** safeFor초 동안은 방어선이 깎이지 않는다 */
   cat: { safeFor: 3, heal: [0, 0.3] as const },
+  /** 적이 방어선을 때리는 간격이 이만큼 길어진다 */
+  raccoon: { slip: [0.25, 0.4] as const },
+  /** 방어선이 below 아래면 팀 공격력이 이만큼 는다 */
+  gorilla: { below: 0.5, attack: [0.2, 0.4] as const },
+  turtle: { shield: [0.04, 0.08] as const },
+  /** 이만큼 잡을 때마다 한 줄을 쓴다 */
+  vacuum: { every: [30, 20] as const, power: 3, radius: 24 },
 }
 
 /** 뽑기. rates와 itemGrades(일반, 희귀, 영웅, 전설)는 화면에 그대로 공개한다 */
 export const GACHA = {
   price: 50, pity: 50, welcomeCount: 10, goldHours: 12, shards: [1, 3] as const,
-  rates: { companion: 0.1, item: 0.35, shards: 0.35, gold: 0.2 },
+  rates: { companion: 0.13, item: 0.35, shards: 0.35, gold: 0.17 },
   itemGrades: [0.75, 0.2, 0.05, 0],
 }
 

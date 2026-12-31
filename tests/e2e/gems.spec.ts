@@ -128,7 +128,7 @@ test('확률 보기에 네 가지 확률과 아이템 등급 확률이 보인다
   await menu(page, '뽑기')
   await page.getByRole('button', { name: '확률 보기' }).click()
   const dialog = page.getByRole('dialog', { name: '확률' })
-  for (const text of ['동료 10%', '아이템 35%', '조각 묶음 35%', '골드 묶음 20%', '일반 75%', '희귀 20%', '영웅 5%']) {
+  for (const text of ['동료 13%', '아이템 35%', '조각 묶음 35%', '골드 묶음 17%', '일반 75%', '희귀 20%', '영웅 5%']) {
     await expect(dialog).toContainText(text)
   }
 })

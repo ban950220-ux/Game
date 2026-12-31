@@ -38,6 +38,15 @@ describe('링크 조건', () => {
     expect(links({ worm: 15, mole: 15 })).toEqual(['link-vine'])
   })
 
+  test('새 동료의 다섯 링크도 저마다의 짝에서만 나온다', () => {
+    expect(links({ mole: 15, raccoon: 15 })).toEqual(['link-mud'])
+    expect(links({ raccoon: 15, gorilla: 15 })).toEqual(['link-steam'])
+    expect(links({ gorilla: 15, turtle: 15 })).toEqual(['link-lava'])
+    expect(links({ turtle: 15, vacuum: 15 })).toEqual(['link-magnet'])
+    expect(links({ vacuum: 15, chick: 15 })).toEqual(['link-overheat'])
+    expect(links({ vacuum: 14, chick: 40 })).toEqual([])
+  })
+
   test('나란히 이어진 4명은 링크가 3개다', () => {
     expect(links({ chick: 15, sparrow: 15, cat: 15, owl: 15 })).toHaveLength(3)
   })

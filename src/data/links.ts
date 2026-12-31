@@ -43,4 +43,35 @@ export const LINKS: LinkDef[] = [
       status: { kind: 'root', ...N.vine.status },
     },
   },
+  {
+    id: 'link-mud', pair: ['mole', 'raccoon'], owner: 'mole', name: '진흙탕', tag: 'defense',
+    desc: '방어선 앞이 진흙이 되어 적이 크게 느려져요', cooldown: 0,
+    effect: { type: 'passive', stat: 'mud', value: N.mud.slow },
+  },
+  {
+    id: 'link-steam', pair: ['raccoon', 'gorilla'], owner: 'raccoon', name: '사우나 증기', tag: 'attack',
+    desc: '모든 적이 잠시 피해를 더 받아요', cooldown: N.steam.cooldown,
+    effect: { type: 'damage', shape: 'all', power: N.steam.power, status: { kind: 'mark', ...N.steam.status } },
+  },
+  {
+    id: 'link-lava', pair: ['gorilla', 'turtle'], owner: 'gorilla', name: '용암 구르기', tag: 'attack',
+    desc: '넓은 한 줄을 태우며 굴러가요', cooldown: N.lava.cooldown,
+    effect: {
+      type: 'damage', shape: 'line', radius: N.lava.radius, power: N.lava.power,
+      status: { kind: 'burn', ...N.lava.status },
+    },
+  },
+  {
+    id: 'link-magnet', pair: ['turtle', 'vacuum'], owner: 'turtle', name: '자석 방벽', tag: 'defense',
+    desc: '방어선에 보호막을 치고 앞의 적을 튕겨 내요', cooldown: N.magnet.cooldown,
+    effect: {
+      type: 'damage', shape: 'front', depth: N.magnet.depth, power: N.magnet.power, push: N.magnet.push,
+      shield: N.magnet.shield,
+    },
+  },
+  {
+    id: 'link-overheat', pair: ['vacuum', 'chick'], owner: 'vacuum', name: '과열 폭주', tag: 'attack',
+    desc: '과열된 먼지통이 아주 크게 터져요', cooldown: N.overheat.cooldown,
+    effect: { type: 'damage', shape: 'area', radius: N.overheat.radius, power: N.overheat.power },
+  },
 ]

@@ -1,14 +1,15 @@
-import { speedFactor } from '../core/battle/combat'
+import { passiveTotal, speedFactor } from '../core/battle/combat'
 import { bossPace, hasteSources } from '../core/battle/foes'
 import type { Battle, BattleEvent, Enemy, Shot, UnitState } from '../core/battle/types'
 import { placeAt } from '../core/stage'
 import type { Element, UnitId } from '../core/types'
 import { SKILLS } from '../data/companions'
-import { BOSS_ACT, FIELD } from '../data/balance'
+import { BOSS_ACT, FIELD, LINK } from '../data/balance'
 import { ELEMENTS } from '../data/elements'
 import { BOSSES, ENEMIES } from '../data/enemies'
 import { SPECIALS } from '../data/specials'
 import { formatNumber } from '../ui/format'
+import { paintBubble, paintMud, paintPuddle, paintTide } from './effects'
 import { ELEMENT_ICONS } from './elementIcons'
 import { BOSS_LINES, foeSprite, lookOf, roomSprite } from './foeLook'
 import { dogSprite, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites'
@@ -58,16 +59,22 @@ function layoutFor(height: number): Layout {
   }
 }
 
-const UNIT_SIZE: Record<UnitId, number> = { dog: 168, cat: 94, owl: 94, chick: 94, mole: 96, sparrow: 96, worm: 96 }
+const UNIT_SIZE: Record<UnitId, number> = {
+  dog: 168, cat: 94, owl: 94, chick: 94, mole: 96, sparrow: 96, worm: 96, raccoon: 96, gorilla: 100, turtle: 98, vacuum: 98,
+}
 type Fx =
   | { kind: 'number'; at: number; x: number; y: number; enemyId: number; damage: number; crit: boolean; multiplier: number; guarded: boolean }
   | { kind: 'burst'; at: number; x: number; y: number; color: string; size: number }
   | { kind: 'ring'; at: number; x: number; y: number; color: string; size: number }
   | { kind: 'beam'; at: number; x: number; y: number; toX: number; toY: number; color: string; size: number }
   | { kind: 'tint'; at: number; color: string }
+  /** 방어선에서 to까지 밀려가는 물결 */
+  | { kind: 'tide'; at: number; color: string; to: number }
   | { kind: 'message'; at: number; x: number; y: number }
 
-const LIFE: Record<Fx['kind'], number> = { number: 0.7, burst: 0.3, ring: 0.4, beam: 0.22, tint: 0.35, message: 0.45 }
+const LIFE: Record<Fx['kind'], number> = { number: 0.7, burst: 0.3, ring: 0.4, beam: 0.22, tint: 0.35, tide: 0.45, message: 0.45 }
+/** 밀리거나 끌려간 적이 새 자리까지 미끄러지는 시간 */
+const GLIDE = 0.2
 
 /** 한 장면을 그리는 데 필요한 것 */
 export interface Scene {
@@ -94,6 +101,9 @@ export class BattleView {
   private readonly callout = new Map<UnitId, { text: string; at: number }>()
   /** 움직이는 보스가 하는 말 */
   private readonly said = new Map<number, { text: string; at: number }>()
+  /** 지난 장면에서 적이 있던 자리와, 갑자기 옮겨진 적이 미끄러지기 시작한 자리 */
+  private readonly lastAt = new Map<number, { x: number; y: number }>()
+  private readonly glides = new Map<number, { dx: number; dy: number; at: number }>()
   private wallHitAt = -9
   private numberSide = 0
   /** 한 번 그려 둔 배지, 막대, 쿠션과 그때의 화면 배율 */
@@ -115,6 +125,8 @@ export class BattleView {
           this.fx.push({ kind: 'burst', at: now, x: e.x, y: this.at.toY(e.y), color: CREAM, size: e.role === 'normal' ? 24 : 70 })
           this.hitAt.delete(e.enemyId)
           this.biteAt.delete(e.enemyId)
+          this.lastAt.delete(e.enemyId)
+          this.glides.delete(e.enemyId)
           break
         case 'shoot':
           this.shotAt.set(e.unit, now)
@@ -142,7 +154,8 @@ export class BattleView {
           break
         case 'special':
           if (e.unit === 'chick') this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#f0603a', size: e.radius })
-          else this.callout.set(e.unit, { text: SPECIALS[e.unit].name, at: now })
+          else if (e.unit === 'vacuum') this.sweep(b.units.find((u) => u.id === 'vacuum')!.x, e, ELEMENTS.electric.color, e.radius, now)
+          if (e.unit !== 'chick') this.callout.set(e.unit, { text: SPECIALS[e.unit].name, at: now })
           break
       }
     }
@@ -183,12 +196,11 @@ export class BattleView {
     if (effect.shape === 'area') {
       this.fx.push({ kind: 'ring', at: now, x: first.x, y: this.at.toY(first.y), color, size: e.radius })
     } else if (effect.shape === 'line') {
-      const dx = first.x - e.x
-      const dy = this.at.toY(first.y) - from.y
-      const reach = 480 / (Math.hypot(dx, dy) || 1)
-      this.fx.push({ kind: 'beam', at: now, ...from, toX: from.x + dx * reach, toY: from.y + dy * reach, color, size: e.radius * 1.3 })
+      this.sweep(e.x, first, color, e.radius, now)
     } else if (effect.shape === 'all') {
-      this.fx.push({ kind: 'tint', at: now, color })
+      this.fx.push(effect.push ? { kind: 'tide', at: now, color, to: 40 } : { kind: 'tint', at: now, color })
+    } else if (effect.shape === 'front') {
+      this.fx.push({ kind: 'tide', at: now, color, to: FIELD.wallY - effect.depth! })
     } else {
       for (const t of e.targets) {
         this.fx.push({ kind: 'beam', at: now, ...from, toX: t.x, toY: this.at.toY(t.y), color, size: 7 })
@@ -197,6 +209,15 @@ export class BattleView {
     for (const t of e.targets.slice(0, 24)) {
       this.fx.push({ kind: 'burst', at: now, x: t.x, y: this.at.toY(t.y), color, size: 20 })
     }
+  }
+
+  /** x에 선 동료에게서 to를 지나 끝까지 뻗는 줄 */
+  private sweep(x: number, to: { x: number; y: number }, color: string, radius: number, now: number): void {
+    const y = this.at.foot - 60
+    const dx = to.x - x
+    const dy = this.at.toY(to.y) - y
+    const reach = 480 / (Math.hypot(dx, dy) || 1)
+    this.fx.push({ kind: 'beam', at: now, x, y, toX: x + dx * reach, toY: y + dy * reach, color, size: radius * 1.3 })
   }
 
   draw(ctx: CanvasRenderingContext2D, b: Battle, scene: Scene): void {
@@ -208,6 +229,7 @@ export class BattleView {
     const { id: place } = placeAt(b.plan.stage)
     if (scene.height === VIEW.height) this.bank.draw(ctx, roomSprite(place, false), 0, 0, VIEW.width, scale)
     else this.tallRoom(ctx, roomSprite(place, true), scene)
+    if (passiveTotal(b, 'mud') > 0) this.drawMud(ctx, scale)
     this.drawZones(ctx, b)
     this.drawHaste(ctx, b, scale, now)
     const tint = this.fx.findLast((f) => f.kind === 'tint')
@@ -217,8 +239,9 @@ export class BattleView {
       ctx.fillRect(0, 0, VIEW.width, scene.height)
       ctx.globalAlpha = 1
     }
-    for (const e of [...b.enemies].sort((p, q) => p.y - q.y)) this.drawEnemy(ctx, e, scale, now)
-    if (b.shield > 0) this.drawShield(ctx, b, now)
+    for (const e of [...b.enemies].sort((p, q) => p.y - q.y)) this.drawEnemy(ctx, this.glide(e, now), scale, now)
+    if (b.shield > 0) this.drawDome(ctx, now, '#d9a873', '#fff3d6', 0.45 + 0.35 * Math.min(1, b.shield / (b.wallMaxHp * 0.12)))
+    if (b.time < b.safeUntil) this.drawDome(ctx, now, '#5f9c3c', '#e4ffc4', Math.min(1, (b.safeUntil - b.time) * 2), 13)
     for (const u of b.units) if (u.id !== 'dog') this.drawUnit(ctx, b, u, scene)
     const napping = b.status === 'lost'
     if (!napping) this.drawDog(ctx, b, scene)
@@ -242,6 +265,8 @@ export class BattleView {
     this.biteAt.clear()
     this.callout.clear()
     this.said.clear()
+    this.lastAt.clear()
+    this.glides.clear()
     this.banner.at = -9
   }
 
@@ -264,6 +289,24 @@ export class BattleView {
     ctx.scale(1 / squash, squash)
     this.bank.draw(ctx, name, -size / 2, -size * SPRITE_FOOT, size, scale, white)
     ctx.restore()
+  }
+
+  /** 스킬에 밀리거나 끌려간 적은 새 자리까지 미끄러지는 것으로 보인다. 적은 스스로 뒤로 가지 않는다 */
+  private glide(e: Enemy, now: number): Enemy {
+    const last = this.lastAt.get(e.id)
+    if (last && !this.calm && (last.y - e.y > 12 || Math.abs(last.x - e.x) > 12)) {
+      this.glides.set(e.id, { dx: last.x - e.x, dy: last.y - e.y, at: now })
+    }
+    if (last) Object.assign(last, { x: e.x, y: e.y })
+    else this.lastAt.set(e.id, { x: e.x, y: e.y })
+    const move = this.glides.get(e.id)
+    if (!move) return e
+    const rest = 1 - (now - move.at) / GLIDE
+    if (rest <= 0) {
+      this.glides.delete(e.id)
+      return e
+    }
+    return { ...e, x: e.x + move.dx * rest * rest, y: e.y + move.dy * rest * rest }
   }
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, scale: number, now: number): void {
@@ -418,6 +461,7 @@ export class BattleView {
       ctx.ellipse(e.x, y + e.radius * 0.9, e.radius * 1.2, e.radius * 0.42, 0, 0, Math.PI * 2)
       ctx.stroke()
     }
+    if (has('bubble')) paintBubble(ctx, e, y)
     if (has('sleep')) {
       for (let i = 0; i < 2; i++) {
         const rise = this.calm ? i * 0.5 : (now * 0.7 + i * 0.5 + e.id * 0.3) % 1
@@ -495,17 +539,24 @@ export class BattleView {
     })
   }
 
-  private drawShield(ctx: CanvasRenderingContext2D, b: Battle, now: number): void {
-    ctx.globalAlpha = 0.45 + 0.35 * Math.min(1, b.shield / (b.wallMaxHp * 0.12)) + Math.sin(now * 4) * 0.05
-    ctx.strokeStyle = '#d9a873'
-    ctx.lineWidth = 7
+  /** 방어선을 덮는 막. 보호막이거나, 잠시 깎이지 않는 동안이다 */
+  private drawDome(ctx: CanvasRenderingContext2D, now: number, edge: string, shine: string, alpha: number, width = 7): void {
+    ctx.globalAlpha = Math.min(1, alpha + Math.sin(now * 4) * 0.05)
+    ctx.strokeStyle = edge
+    ctx.lineWidth = width
     ctx.beginPath()
     ctx.ellipse(VIEW.width / 2, this.at.cushionTop - 30, 222, 74, 0, Math.PI, Math.PI * 2)
     ctx.stroke()
-    ctx.strokeStyle = '#fff3d6'
-    ctx.lineWidth = 2.5
+    ctx.strokeStyle = shine
+    ctx.lineWidth = width * 0.36
     ctx.stroke()
     ctx.globalAlpha = 1
+  }
+
+  private drawMud(ctx: CanvasRenderingContext2D, scale: number): void {
+    const top = this.at.toY(FIELD.wallY - LINK.mud.depth)
+    const h = this.at.cushionTop - top
+    this.stamp(ctx, `mud:${h}`, 0, top, VIEW.width, h, scale, (c) => paintMud(c, VIEW.width, h))
   }
 
   private drawZones(ctx: CanvasRenderingContext2D, b: Battle): void {
@@ -513,6 +564,11 @@ export class BattleView {
       const y = this.at.toY(z.y)
       const left = Math.min(1, (z.until - b.time) / 0.5)
       ctx.globalAlpha = left
+      if (z.slow > 0) {
+        paintPuddle(ctx, z.x, y, z.radius, this.at.flat, this.calm ? 0 : b.time * 3)
+        ctx.globalAlpha = 1
+        continue
+      }
       ctx.fillStyle = 'rgba(93,181,92,.42)'
       ctx.strokeStyle = '#3f8f4a'
       ctx.lineWidth = 3
@@ -577,6 +633,9 @@ export class BattleView {
         ctx.strokeStyle = '#ffffff'
         ctx.lineWidth = f.size * 0.45 * (1 - t)
         ctx.stroke()
+        break
+      case 'tide':
+        paintTide(ctx, VIEW.width, this.at.toY(FIELD.wallY) - t * (this.at.toY(FIELD.wallY) - this.at.toY(f.to)), f.color)
         break
       case 'message': {
         const y = f.y + (this.at.cushionTop - f.y) * t
