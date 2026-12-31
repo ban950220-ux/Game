@@ -7,6 +7,7 @@ import { SKILLS, type Effect } from '../data/companions'
 import { BOSS_ACT, FIELD, LINK } from '../data/balance'
 import { ELEMENTS } from '../data/elements'
 import { BOSSES, ENEMIES } from '../data/enemies'
+import type { ItemKind } from '../data/items'
 import { SPECIALS } from '../data/specials'
 import { formatNumber } from '../ui/format'
 import { paintAnger, paintBolt, paintBubble, paintMud, paintPuddle, paintTide } from './effects'
@@ -15,13 +16,11 @@ import {
   paintCampfire, paintChain, paintEmber, paintGust, paintNeedles, paintOak, paintPlus, paintProp, paintSuds, paintThorns, PROP_SIZE, type Prop,
 } from './friendEffects'
 import { bossLine, foeSprite, lookOf, roomSprite } from './foeLook'
+import { paintPadPattern } from './padPattern'
 import { dogLayers, PLUS, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites'
 
 /** 전투 그림의 기준 크기. 실제 화면에는 비율대로 늘려 그린다. */
 export const VIEW = { width: 420, height: 460 }
-
-/** 크게 볼 때 쓰는 긴 방 그림(420x900)의 높이 */
-const TALL_ROOM_HEIGHT = 900
 
 const INK = '#2c1d3a'
 const CREAM = '#fffaf0'
@@ -186,6 +185,9 @@ export class BattleView {
           this.said.set(e.enemyId, { text: bossLine(e.boss, b.enemies.find((q) => q.id === e.enemyId)?.acts ?? 0), at: now })
           if (e.boss === 'one-more-episode') this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#4aa3f0', size: 90 })
           break
+        case 'pad-heal':
+          this.fx.push({ kind: 'plus', at: now, big: false })
+          break
         case 'special':
           if (e.unit === 'chick') this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#f0603a', size: e.radius })
           else if (e.unit === 'vacuum') this.sweep(b.units.find((u) => u.id === 'vacuum')!.x, e, ELEMENTS.electric.color, e.radius, now)
@@ -299,8 +301,7 @@ export class BattleView {
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     ctx.lineJoin = ctx.lineCap = 'round'
     const { id: place } = placeAt(b.plan.stage)
-    if (scene.height === VIEW.height) this.bank.draw(ctx, roomSprite(place, false), 0, 0, VIEW.width, scale)
-    else this.tallRoom(ctx, roomSprite(place, true), scene)
+    this.bank.drawRoom(ctx, roomSprite(place, scene.height !== VIEW.height), VIEW.width, scene.height, scale)
     if (passiveTotal(b, 'mud') > 0) this.drawMud(ctx, scale)
     this.drawZones(ctx, b)
     for (const t of b.traps) this.prop(ctx, 'acorn', t.x, this.at.toY(t.y), scale)
@@ -347,14 +348,6 @@ export class BattleView {
     this.lastAt.clear()
     this.glides.clear()
     this.banner.at = -9
-  }
-
-  /** 긴 방 그림을 화면 높이에 맞춰 늘린다. */
-  private tallRoom(ctx: CanvasRenderingContext2D, name: string, { height, scale }: Scene): void {
-    ctx.save()
-    ctx.scale(1, height / TALL_ROOM_HEIGHT)
-    this.bank.draw(ctx, name, 0, 0, VIEW.width, scale)
-    ctx.restore()
   }
 
   /** 발끝을 (x, foot)에 두고 그린다. squash가 1보다 크면 위로 늘어난다. */
@@ -704,14 +697,14 @@ export class BattleView {
     ctx.setLineDash([])
   }
 
-  private drawCushions(ctx: CanvasRenderingContext2D, { now, menu, scale }: Scene): void {
+  private drawCushions(ctx: CanvasRenderingContext2D, { now, menu, scale, look: { pad } }: Scene): void {
     const shake = this.calm ? 0 : Math.max(0, 1 - (now - this.wallHitAt) / 0.2) * Math.sin(now * 90) * 2.5
     // 고른 쿠션은 8만큼 올라오고 테두리가 더 있다
     const lift = 12
-    this.stamp(ctx, `cushions-${menu}`, shake, this.at.cushionTop - lift, VIEW.width, lift + 58, scale, (c) => {
+    this.stamp(ctx, `cushions-${menu}-${pad}`, shake, this.at.cushionTop - lift, VIEW.width, lift + 58, scale, (c) => {
       CUSHIONS.forEach(([bright, plain], i) => {
         const on = menu === i
-        paintCushion(c, 3 + i * 104, on ? lift - 8 : lift, on ? 62 : 54, on || menu === null ? bright : plain)
+        paintCushion(c, 3 + i * 104, on ? lift - 8 : lift, on ? 62 : 54, on || menu === null ? bright : plain, pad)
       })
     })
   }
@@ -886,7 +879,7 @@ export class BattleView {
   }
 }
 
-function paintCushion(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, color: string): void {
+function paintCushion(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, color: string, pad?: ItemKind | null): void {
   ctx.beginPath()
   ctx.roundRect(x, y, 102, h, 19)
   ctx.fillStyle = color
@@ -898,6 +891,7 @@ function paintCushion(ctx: CanvasRenderingContext2D, x: number, y: number, h: nu
   ctx.roundRect(x - 5, y - 7, 102, h, 19)
   ctx.rect(x + 110, y - 10, -130, 90)
   ctx.fill('evenodd')
+  if (pad) paintPadPattern(ctx, pad, x, y, h)
   ctx.restore()
   ctx.strokeStyle = INK
   ctx.lineWidth = 5

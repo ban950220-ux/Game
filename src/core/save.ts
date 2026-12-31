@@ -1,6 +1,7 @@
 import { UNITS } from '../data/companions'
-import { ITEMS } from '../data/items'
+import { ITEMS, SLOTS } from '../data/items'
 import { joinFriends } from './friends'
+import { addItem, equip } from './items'
 import { countDays } from './milestones'
 import { newCompanion, type GameState } from './state'
 
@@ -40,15 +41,21 @@ export function parseSave(raw: string, fresh: GameState): LoadResult {
     if (record(data.missions ?? {}).total === undefined) s.missions.total = countDays(s.missions.days)
     s.team = s.team.filter((id) => s.companions[id])
     s.greet = s.greet.filter((id) => s.companions[id])
-    for (const slot of ['gun', 'scarf', 'toy'] as const) {
+    for (const slot of SLOTS) {
       const uid = worn[slot] ?? null
-      s.equipped[slot] = s.items.some((i) => i.uid === uid) ? (uid as string) : null
+      s.equipped[slot] = s.items.some((i) => i.uid === uid && ITEMS[i.kind].slot === slot) ? (uid as string) : null
     }
     // 새 동료가 생기기 전에 그 스테이지를 지난 기록이면 지금 합류한다
-    return { ok: true, state: joinFriends(s) }
+    return { ok: true, state: joinFriends(worn.pad === undefined ? givePad(s) : s) }
   } catch {
     return { ok: false, reason: 'broken' }
   }
+}
+
+/** 방석 칸이 없던 기록에 하나 끼워 준다. */
+function givePad(s: GameState): GameState {
+  const { state, item } = addItem(s, 'puffy-pad', 0)
+  return equip(state, item.uid)
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

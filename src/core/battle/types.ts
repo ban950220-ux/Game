@@ -1,4 +1,4 @@
-import type { GunKind } from '../../data/items'
+import type { Grade, GunKind, PadKind } from '../../data/items'
 import type { CompanionId, Element, UnitId } from '../types'
 import type { Rng } from '../rng'
 
@@ -43,6 +43,12 @@ export interface BattleInput {
   rerolls: number
   /** 강아지 총. 샷건은 가까운 적에게 여러 발을 퍼뜨린다 */
   gun?: GunKind
+  pad?: PadStats
+}
+
+export interface PadStats {
+  kind: PadKind
+  grade: Grade
 }
 
 /** bubble은 비눗방울에 갇힌 것, ember는 끝날 때 터지는 불씨 */
@@ -229,6 +235,7 @@ export interface Battle {
   zones: Zone[]
   strikes: PendingStrike[]
   gun: GunKind
+  pad: PadStats | null
   /** 강아지가 지금까지 쏜 횟수 */
   volleys: number
   /** 길고양이의 '아홉 목숨'을 썼는지, 언제까지 방어선이 깎이지 않는지 */
@@ -280,6 +287,7 @@ export type BattleEvent =
   | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[]; echo?: boolean }
   /** 특수 스킬이 작동했다 */
   | { type: 'special'; unit: CompanionId; x: number; y: number; radius: number }
+  | { type: 'pad-heal' }
   | { type: 'level-up'; level: number }
   | { type: 'won' }
   | { type: 'lost' }

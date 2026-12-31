@@ -55,6 +55,8 @@ export interface GameState {
   team: CompanionId[]
   items: Item[]
   equipped: Record<Slot, string | null>
+  /** 칸 강화. 장비가 아니라 칸에 붙어서 바꿔 끼워도 그대로다 */
+  plus: Record<Slot, number>
   /** 다음에 만들 아이템이나 나만의 미션의 번호 */
   nextId: number
   pity: { count: number; target: CompanionId }
@@ -82,9 +84,10 @@ export function newGame(now: number, seed: number): GameState {
     dog: { attack: 1, speed: 1, crit: 1, wall: 1 },
     companions: { cat: newCompanion(), owl: newCompanion() },
     team: ['owl', 'cat'],
-    items: [{ uid: 'i1', kind: 'bone-pistol', grade: 0 }],
-    equipped: { gun: 'i1', scarf: null, toy: null },
-    nextId: 2,
+    items: [{ uid: 'i1', kind: 'bone-pistol', grade: 0 }, { uid: 'i2', kind: 'puffy-pad', grade: 0 }],
+    equipped: { gun: 'i1', scarf: null, toy: null, pad: 'i2' },
+    plus: { gun: 0, scarf: 0, toy: 0, pad: 0 },
+    nextId: 3,
     pity: { count: 0, target: 'chick' },
     missions: { custom: [], days: {}, total: emptyTracks(), gifts: emptyTracks() },
     welcomed: false,

@@ -71,12 +71,12 @@ export class Session {
     return this.phase === 'battle' && this.battle.status === 'running' ? this.stepper.fraction / 30 : 0
   }
 
-  /** scale은 검사할 때만 쓰는 빨리 감기 배수다. */
+  /** scale은 검사할 때만 쓰는 빨리 감기 배수다. 출전 준비는 감지 않는다. 저절로 나가기 전에 버튼을 누를 틈이 있어야 한다 */
   advance(ms: number, scale = 1): void {
-    const seconds = (Math.min(ms, MAX_FRAME_MS) / 1000) * scale
-    if (this.phase === 'battle') return this.fight(ms, seconds, scale)
+    const real = Math.min(ms, MAX_FRAME_MS) / 1000
+    if (this.phase === 'battle') return this.fight(ms, real * scale, scale)
     if (this.countdown === null) return
-    this.left = Math.max(0, this.left - seconds)
+    this.left = Math.max(0, this.left - (this.phase === 'prep' ? real : real * scale))
     if (this.left > 0) return
     if (this.phase === 'prep') this.go()
     else this.next()

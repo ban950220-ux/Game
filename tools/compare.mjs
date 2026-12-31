@@ -23,6 +23,7 @@ const COMPANIONS = [...FIRST_SIX, 'raccoon', 'gorilla', 'turtle', 'vacuum', 'fox
 const GEAR = [
   'bone-pistol', 'snack-shotgun', 'squeaky-machinegun', 'tennis-bazooka', 'golden-bone-gun',
   'red-scarf', 'bell-collar', 'squeaky-ball', 'tug-rope', 'check-scarf',
+  'puffy-pad', 'cool-mat', 'pressure-mat',
 ]
 // 처음 만났을 때와 다 자랐을 때
 const GROWN = [['10레벨 1성', { level: 10, star: 1, power: 0.8 }], ['40레벨 3성', { level: 40, star: 3, power: 0.6 }]]

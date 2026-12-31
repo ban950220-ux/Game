@@ -318,6 +318,15 @@ export const ITEM = {
   blast: { speed: 0.55, power: 1.25, radius: 55, splash: 0.65 },
   /** every번째마다 radius가 큰 뼈다귀가 줄을 꿰뚫는다 */
   golden: { every: 10, power: 5, radius: 22 },
+  /** 방석의 성격, 등급 순서. puffy는 채우는 비율, cool은 때리는 간격이 느는 비율, pressure는 강아지 공격력의 배수 */
+  pad: {
+    puffy: [0.06, 0.1, 0.16, 0.25] as const,
+    cool: [0.09, 0.14, 0.22, 0.35] as const,
+    pressure: [0.18, 0.28, 0.45, 0.7] as const,
+  },
+  /** 칸 강화 하나가 올리는 비율과 가장 높은 강화 */
+  plus: 0.05,
+  plusMax: 5,
 }
 
 /** 미션을 지금까지 한 횟수로 받는 선물. steps 뒤로는 every번마다 있다 */

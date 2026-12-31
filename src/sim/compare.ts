@@ -53,10 +53,11 @@ export function compare({ stage, team, power, seeds, level = 40, star = 3, item,
 }
 
 function wear(input: BattleInput, kind: ItemKind): void {
-  const { stat, gun } = ITEMS[kind]
+  const { stat, gun, pad } = ITEMS[kind]
   const by = itemBonus({ kind, grade: 2 })
   const [dog, ...friends] = input.units as [UnitStats, ...UnitStats[]]
   if (gun) input.gun = gun
+  if (pad) input.pad = { kind: pad, grade: 2 }
   if (stat === 'attack') dog.attack *= 1 + by
   if (stat === 'speed') dog.attacksPerSec *= 1 + by
   if (stat === 'crit') dog.critChance += by

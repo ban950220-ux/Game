@@ -3,6 +3,7 @@ import { reduce, type Moment } from '../../src/core/game'
 import { equippedItem } from '../../src/core/items'
 import { nextGift, takeGift } from '../../src/core/milestones'
 import { newGame, type GameState } from '../../src/core/state'
+import { ITEMS } from '../../src/data/items'
 import type { Track } from '../../src/data/milestones'
 
 const NOON: Moment = { now: Date.parse('2027-01-02T12:00:00+09:00'), tz: -540 }
@@ -13,7 +14,7 @@ const game = (total: Partial<Record<Track, number>> = {}): GameState => {
 const check = (s: GameState, id: string, day: 'today' | 'yesterday' = 'today') => reduce(s, { type: 'check-mission', id, day, at: NOON })
 const undo = (s: GameState, id: string) => reduce(s, { type: 'undo-mission', id, day: 'today', at: NOON })
 const take = (s: GameState, track: Track) => reduce(s, { type: 'take-gift', track })
-const gifts = (s: GameState) => s.items.filter((i) => i.uid !== 'i1').map((i) => `${i.kind}:${i.grade}`)
+const gifts = (s: GameState) => s.items.filter((i) => ITEMS[i.kind].gift).map((i) => `${i.kind}:${i.grade}`)
 
 describe('지금까지 한 횟수', () => {
   test('체크하면 늘고 되돌리면 준다. 어제 것도 센다', () => {

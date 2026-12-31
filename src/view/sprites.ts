@@ -18,6 +18,8 @@ export function spriteUrl(name: string): string {
 export interface DogLook {
   gun: ItemKind | null
   scarf: ItemKind | null
+  /** 쿠션 무늬를 정하는 방석 */
+  pad?: ItemKind | null
 }
 
 /** 장비에 맞는 강아지 그림들. 앞의 것부터 같은 자리에 겹쳐 그린다. */
@@ -85,6 +87,14 @@ export class SpriteBank {
       this.shrunk(name, w, h, white),
       Math.round(x * scale + (box.left - 0.5) * w), Math.round(foot * scale + (box.top - SPRITE_FOOT) * h),
     )
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  }
+
+  /** 화면을 덮는 배경을 (0, 0)부터 width x height로 늘려 그린다. 매 장면 그리는 큰 그림이라 화면 점에 딱 맞춰 붙인다. */
+  drawRoom(ctx: CanvasRenderingContext2D, name: string, width: number, height: number, scale: number): void {
+    const image = this.stamp(name, Math.ceil(width * scale), Math.ceil(height * scale), false)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.drawImage(image, 0, 0)
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
   }
 

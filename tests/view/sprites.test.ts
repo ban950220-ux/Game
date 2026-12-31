@@ -77,5 +77,5 @@ test('총이 없는 기록에서는 권총을 든 모습으로 보인다', () =>
 
 test('모든 장비는 목록에 쓸 그림이 있다', () => {
   for (const kind of Object.keys(ITEMS)) expect(spriteUrl(`item-${kind}`), kind).toBeTruthy()
-  expect(SLOTS).toHaveLength(3)
+  expect(SLOTS).toHaveLength(4)
 })

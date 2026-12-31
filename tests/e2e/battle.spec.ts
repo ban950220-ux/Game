@@ -132,3 +132,29 @@ test('방 그림 양옆에도 마루 무늬가 이어진다', async ({ page }) =
   // 밝은 널, 널 사이 줄, 어두운 널
   expect(colors).toEqual(expect.arrayContaining(['217,165,111', '181,127,76', '209,154,99']))
 })
+
+/** 화면 점에 어긋나게 붙이면 열 배쯤 느리다. 매 장면 화면을 다 덮는 방 배경은 딱 맞춰 붙여야 한다. */
+test('방 배경은 화면 점에 딱 맞춰 그린다', async ({ page }) => {
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage as (...a: any[]) => void
+    const seen = ((window as any).bigDraws = [] as string[])
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: any[]) {
+      const [image, x, y, w = image.width, h = image.height] = a
+      const m = this.getTransform()
+      const [left, top, width, height] = [m.a * x + m.e, m.d * y + m.f, m.a * w, m.d * h]
+      if (this.canvas.isConnected && a.length <= 5 && width * height > 300_000) {
+        const whole = [left, top].every((v) => Math.abs(v - Math.round(v)) < 1e-3)
+        seen.push(whole && Math.abs(width - image.width) < 1e-3 && Math.abs(height - image.height) < 1e-3 ? '맞음' : `어긋남 ${[left, top, width - image.width, height - image.height]}`)
+      }
+      draw.apply(this, a)
+    }
+  })
+  await open(page)
+  const draws = () => page.evaluate(() => [...new Set((window as any).bigDraws.splice(0) as string[])])
+  await expect(battle(page)).toBeVisible()
+  await expect.poll(draws).toEqual(['맞음'])
+  await page.getByRole('button', { name: '크게 보기' }).click()
+  await page.waitForTimeout(300)
+  await draws()
+  await expect.poll(draws).toEqual(['맞음'])
+})

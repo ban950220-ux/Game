@@ -8,8 +8,10 @@ import type { ActiveStatus, Battle, BattleEvent, Boost, Enemy, SkillState, UnitS
 type Of<T extends Effect['type']> = Extract<Effect, { type: T }>
 
 /** 방어선을 채우는 유일한 길. 오리의 '뽀송뽀송'이 모두에 듣는다. */
-export function mend(b: Battle, amount: number): void {
-  b.wallHp = Math.min(b.wallMaxHp, b.wallHp + amount * healFactor(b))
+export function mend(b: Battle, amount: number): number {
+  const filled = b.wallHp + amount * healFactor(b)
+  b.wallHp = Math.min(b.wallMaxHp, filled)
+  return filled - b.wallHp
 }
 
 /** 몇 초에 걸쳐 채우는 것들을 이번 칸만큼 채운다. */

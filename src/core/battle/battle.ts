@@ -6,6 +6,7 @@ import { applyStatus, attackOf, boostOf, critOf, damageEnemy, distance, inField,
 import {
   actBosses, angerFactor, bossPace, enrageMate, hasteFactor, hasteSources, isAsleep, mendFoes, slide, splitOnDeath, stopLine, strikeWall, updateNaps,
 } from './foes'
+import { restOnPad } from './pads'
 import { updateSkills, updateZones } from './skills'
 import { burstOnKill, cheerSpeed, emptyDustbin, healWall, holdWall, shellUp, slipFactor, wardFactor, winterStore } from './specials'
 import { popAll, updateBaths, updateTraps } from './tricks'
@@ -31,6 +32,7 @@ export function createBattle(input: BattleInput): Battle {
     wallMaxHp: input.wallHp,
     shield: 0,
     gun: input.gun ?? 'single',
+    pad: input.pad ?? null,
     volleys: 0,
     usedLife: false,
     safeUntil: 0,
@@ -83,7 +85,7 @@ export function step(b: Battle): BattleEvent[] {
   b.time += DT
   updateWaves(b, events)
   if (events.some((e) => e.type === 'wave')) {
-    shellUp(b, events)
+    shellUp(b, restOnPad(b, events), events)
     winterStore(b, events)
   }
   moveEnemies(b, events)

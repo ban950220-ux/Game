@@ -2,7 +2,7 @@
 import math
 
 from characters import W, dog_paw, pistol, shotgun
-from draw import INK, ell, rr
+from draw import INK, dark, ell, rr
 
 CREAM = '#fffaf0'
 
@@ -68,6 +68,28 @@ def item_duster(r):
     r.push(0, 0, 1, 32); r.line("M0,6 L0,46", INK, 13); r.line("M0,6 L0,46", '#e8792f', 6)
     for x, y, k in ((-13, -4, 15), (13, -4, 15), (-9, -24, 14), (9, -24, 14), (0, -38, 12), (0, -12, 15)): r.shape(ell(x, y, k, k), '#fbdc6a', sw=4)
     r.pop()
+
+
+def pad(r, c, trim): r.shape("M-54,-22 C-22,-34 22,-34 54,-22 C62,-6 62,16 54,30 C22,40 -22,40 -54,30 C-62,16 -62,-6 -54,-22 Z", c); [r.shape(ell(x, y, 7, 7), trim, sw=3.6) for x, y in ((-54, -22), (54, -22), (-54, 30), (54, 30))]
+
+
+def puffy(r):
+    pad(r, '#f79ab8', '#fffaf0')
+    for x, y in ((0, 2), (-30, -4), (30, -4)): r.shape(ell(x, y, 5, 4), '#fffaf0', sw=3.4); r.line(f"M{x - 13},{y - 9} L{x - 6},{y - 4} M{x + 13},{y - 9} L{x + 6},{y - 4} M{x - 12},{y + 11} L{x - 5},{y + 5} M{x + 12},{y + 11} L{x + 5},{y + 5}", dark('#f79ab8', .3), 3)
+
+
+def cool(r):
+    pad(r, '#7cc8f2', '#2f7fd0')
+    for x, y, k in ((-28, 2, 1), (28, 6, 1), (0, 2, 1.35)):
+        r.push(x, y, k)
+        for a in (0, 60, 120): r.push(0, 0, 1, a); r.line("M0,-13 L0,13 M-4,-10 L0,-6 L4,-10 M-4,10 L0,6 L4,10", '#ffffff', 3.4); r.pop()
+        r.pop()
+
+
+def pressure(r):
+    pad(r, '#7cc96a', '#ffd34d')
+    for j, y in enumerate((-13, 4, 21)):
+        for i in range(5 - j % 2): x = (i - (4 - j % 2) / 2) * 20; r.shape(ell(x, y, 7, 6.4), '#e4f7b8', sw=3); r.shape(ell(x - 2, y - 2, 2.2, 1.8), '#ffffff', flat=True)
 
 
 # 강아지 위에 겹쳐 그리는 것. 자리는 characters.dog와 같다

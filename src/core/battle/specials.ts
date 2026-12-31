@@ -1,4 +1,4 @@
-import { FIELD, LINK, SPECIAL } from '../../data/balance'
+import { FIELD, ITEM, LINK, SPECIAL } from '../../data/balance'
 import type { CompanionId } from '../types'
 import { attackOf, damageEnemy, distance, onScreen, passiveTotal, targetsByWall } from './combat'
 import { onLine } from './skills'
@@ -23,10 +23,11 @@ export function wardFactor(b: Battle, e: Enemy): number {
   return (owl ? 1 - valueFor(owl, SPECIAL.owl.slow) : 1) * (1 - mud)
 }
 
-/** 빨래 너구리 '미끌미끌 바닥': 적이 방어선을 때리는 간격의 배수 */
+/** 적이 방어선을 때리는 간격의 배수. 빨래 너구리 '미끌미끌 바닥'과 쿨매트 */
 export function slipFactor(b: Battle): number {
   const raccoon = holder(b, 'raccoon')
-  return raccoon ? 1 + valueFor(raccoon, SPECIAL.raccoon.slip) : 1
+  const mat = b.pad?.kind === 'cool' ? 1 + ITEM.pad.cool[b.pad.grade] : 1
+  return (raccoon ? 1 + valueFor(raccoon, SPECIAL.raccoon.slip) : 1) * mat
 }
 
 /** 고릴라 코치 '근성': 방어선이 위태로울 때 팀 공격력의 배수 */
@@ -36,12 +37,12 @@ export function grit(b: Battle): number {
   return gorilla ? 1 + valueFor(gorilla, SPECIAL.gorilla.attack) : 1
 }
 
-/** 거북이 러너 '느려도 끝까지': 웨이브가 시작할 때 보호막 */
-export function shellUp(b: Battle, events: BattleEvent[]): void {
+/** 웨이브가 시작할 때의 보호막. 거북이 러너 '느려도 끝까지'에 푹신 방석이 채우고 넘친 양을 더한다. 웨이브마다 쌓이지는 않는다. */
+export function shellUp(b: Battle, spill: number, events: BattleEvent[]): void {
   const turtle = holder(b, 'turtle')
-  if (!turtle) return
-  b.shield = Math.max(b.shield, b.wallMaxHp * valueFor(turtle, SPECIAL.turtle.shield))
-  events.push({ type: 'special', unit: 'turtle', x: turtle.x, y: turtle.y, radius: 0 })
+  const shell = turtle ? b.wallMaxHp * valueFor(turtle, SPECIAL.turtle.shield) : 0
+  b.shield = Math.max(b.shield, shell + spill)
+  if (turtle) events.push({ type: 'special', unit: 'turtle', x: turtle.x, y: turtle.y, radius: 0 })
 }
 
 /** 로봇청소기 '먼지통 비우기': 정해진 수를 잡을 때마다 가까운 적 쪽으로 한 줄을 쓴다. */

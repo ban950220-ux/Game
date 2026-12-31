@@ -153,6 +153,7 @@ export function buildBattleInput(s: GameState, plan: StagePlan, seed: number, { 
   return {
     seed, plan, units: [dog, ...companions],
     gun: gear.gun,
+    pad: gear.pad,
     wallHp: dogStat('wall', s.dog.wall) * (1 + gear.wall) * (buffs.has('wallHp') ? 1 + BUFF.wallHp : 1),
     rerolls: REROLLS + (buffs.has('reroll') ? BUFF.reroll : 0),
   }

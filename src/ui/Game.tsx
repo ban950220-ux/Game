@@ -124,7 +124,7 @@ export function Game({ bank, store, cloud, notice }: Props) {
   const game: GameApi = {
     store, state, session, cloud, refresh,
     at: currentMoment(),
-    look: { gun: equippedItem(state, 'gun')?.kind ?? null, scarf: equippedItem(state, 'scarf')?.kind ?? null },
+    look: { gun: equippedItem(state, 'gun')?.kind ?? null, scarf: equippedItem(state, 'scarf')?.kind ?? null, pad: equippedItem(state, 'pad')?.kind ?? null },
     dispatch: (action) => {
       const before = store.state
       store.dispatch(action)

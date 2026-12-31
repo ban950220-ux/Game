@@ -12,7 +12,7 @@ import { emptyField, HUGE, makePlan, makeUnit, run } from '../helpers'
 const bag = (...list: [ItemKind, Grade][]): GameState => ({
   ...newGame(0, 1),
   nextId: 100,
-  equipped: { gun: null, scarf: null, toy: null },
+  equipped: { gun: null, scarf: null, toy: null, pad: null },
   items: list.map(([kind, grade], i): Item => ({ uid: `t${i}`, kind, grade })),
 })
 const times = <T>(n: number, v: T): T[] => Array.from({ length: n }, () => v)
@@ -65,10 +65,8 @@ describe('합치기', () => {
     expect(mergeAll(s)).toEqual(s)
   })
 
-  test('전설은 합쳐서 만들고, 더 합치지 않는다', () => {
+  test('영웅 3개는 전설 1개가 된다', () => {
     expect(contents(mergeAll(bag(...times(3, ['red-scarf', 2] as [ItemKind, Grade]))))).toEqual(['red-scarf:3'])
-    const s = bag(...times(3, ['red-scarf', 3] as [ItemKind, Grade]))
-    expect(mergeAll(s).items).toHaveLength(3)
   })
 
   test('새로 만든 아이템의 번호는 겹치지 않는다', () => {
@@ -77,10 +75,67 @@ describe('합치기', () => {
   })
 })
 
+describe('칸 강화', () => {
+  const legends = (kind: ItemKind, n: number): [ItemKind, Grade][] => times(n, [kind, 3])
+  const none = { gun: 0, scarf: 0, toy: 0, pad: 0 }
+
+  test('이름이 같은 전설은 하나만 남기고, 남는 것 하나로 그 칸을 +1 한다', () => {
+    const s = mergeAll(bag(...legends('red-scarf', 3), ...legends('puffy-pad', 2)))
+    expect(contents(s)).toEqual(['puffy-pad:3', 'red-scarf:3'])
+    expect(s.plus).toEqual({ ...none, scarf: 2, pad: 1 })
+  })
+
+  test('종류마다 하나뿐인 전설은 그대로 둔다', () => {
+    const s = bag(...legends('red-scarf', 1), ...legends('check-scarf', 1), ...legends('bone-pistol', 1))
+    expect(mergeAll(s)).toBe(s)
+  })
+
+  test('끼고 있는 것은 사라지지 않는다', () => {
+    const s = bag(...legends('red-scarf', 3))
+    s.equipped.scarf = 't1'
+    const after = mergeAll(s)
+    expect(after.items.map((i) => i.uid)).toEqual(['t1'])
+    expect(after.equipped.scarf).toBe('t1')
+    expect(after.plus.scarf).toBe(2)
+  })
+
+  test('선물은 재료로 쓰지 않는다', () => {
+    const s = bag(...legends('soft-dumbbell', 3))
+    expect(mergeAll(s)).toBe(s)
+  })
+
+  test('+5에서 멈추고 그 뒤에는 남겨 둔다', () => {
+    const s = mergeAll(bag(...legends('old-doll', 9)))
+    expect(s.plus.toy).toBe(ITEM.plusMax)
+    expect(s.items).toHaveLength(9 - ITEM.plusMax)
+    expect(mergeAll(s)).toBe(s)
+  })
+
+  test('영웅을 합쳐 나온 전설도 이어서 쓴다', () => {
+    const s = mergeAll(bag(...legends('old-doll', 1), ...times(3, ['old-doll', 2] as [ItemKind, Grade])))
+    expect(contents(s)).toEqual(['old-doll:3'])
+    expect(s.plus.toy).toBe(1)
+  })
+
+  test('강화는 칸에 붙어서 바꿔 끼워도, 선물을 끼워도 그대로 듣는다', () => {
+    const s = { ...bag(['red-scarf', 3], ['check-scarf', 1], ['blossom-wreath', 2]), plus: { ...none, scarf: 3 } }
+    expect(equipBonus(reduce(s, { type: 'equip', uid: 't0' })).attack).toBeCloseTo(0.4 + 3 * ITEM.plus)
+    expect(equipBonus(reduce(s, { type: 'equip', uid: 't1' })).wall).toBeCloseTo(0.1 + 3 * ITEM.plus)
+    expect(equipBonus(reduce(s, { type: 'equip', uid: 't2' })).wall).toBeCloseTo(0.2 + 3 * ITEM.plus)
+    // 빈 칸의 강화는 아무 일도 하지 않는다
+    expect(equipBonus(s)).toMatchObject({ attack: 0, wall: 0 })
+  })
+
+  test('동료 공격력은 강화도 절반만 붙는다', () => {
+    const s = { ...bag(['tug-rope', 3]), plus: { ...none, toy: 2 } }
+    expect(equipBonus(equipBest(s)).friends).toBeCloseTo((0.4 + 2 * ITEM.plus) * ITEM.friends)
+  })
+})
+
 describe('추천 장착', () => {
   test('칸마다 등급이 가장 높은 것을 낀다', () => {
     const s = equipBest(bag(['red-scarf', 0], ['check-scarf', 2], ['bone-pistol', 1], ['snack-shotgun', 0]))
-    expect(s.equipped).toEqual({ gun: 't2', scarf: 't1', toy: null })
+    expect(s.equipped).toEqual({ gun: 't2', scarf: 't1', toy: null, pad: null })
   })
 
   test('등급이 같으면 지금 낀 것을 그대로 둔다', () => {
@@ -147,6 +202,16 @@ describe('효과', () => {
     ]
     for (const [kind, gun] of guns) expect(input(wearing([kind, 0])).gun, kind).toBe(gun)
     expect(plain.gun).toBe('single')
+  })
+
+  test('방석은 등급만큼 방어선을 올리고, 낀 방석의 성격이 전투로 간다', () => {
+    const pads: [ItemKind, string][] = [['puffy-pad', 'puffy'], ['cool-mat', 'cool'], ['pressure-mat', 'pressure']]
+    for (const [kind, pad] of pads) {
+      const got = input(wearing([kind, 2]))
+      expect(got.wallHp / plain.wallHp).toBeCloseTo(1.2)
+      expect(got.pad).toEqual({ kind: pad, grade: 2 })
+    }
+    expect(plain.pad).toBeUndefined()
   })
 
   test('가지고 있지 않은 아이템은 낄 수 없다', () => {

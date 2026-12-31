@@ -49,6 +49,9 @@ ITEMS = {
     'item-soft-dumbbell': (g.item_dumbbell, 110),
     'item-bookmark-ribbon': (g.item_ribbon, 120),
     'item-feather-duster': (g.item_duster, 120),
+    'item-puffy-pad': (g.puffy, 138),
+    'item-cool-mat': (g.cool, 138),
+    'item-pressure-mat': (g.pressure, 138),
     'parcel': (c.parcel, 200),
 }
 ENEMIES = {
