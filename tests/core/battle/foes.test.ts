@@ -1,13 +1,17 @@
 import { describe, expect, test } from 'vitest'
+import { createBattle, step } from '../../../src/core/battle/battle'
 import { damageEnemy } from '../../../src/core/battle/combat'
 import type { Battle, BattleEvent, Enemy, EnemyKind, EnemyRole } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
-import { ENEMY, GUARD, WAVE } from '../../../src/data/balance'
+import { ENEMY, FIELD, GUARD, WAVE } from '../../../src/data/balance'
 import { ENEMIES } from '../../../src/data/enemies'
-import { emptyField, run } from '../../helpers'
+import { emptyField, makeInput, makePlan, run } from '../../helpers'
 
-const put = (b: Battle, kind: EnemyKind, over: { x?: number; y?: number; role?: EnemyRole } = {}) =>
+const put = (b: Battle, kind: EnemyKind, over: { x?: number; y?: number; role?: EnemyRole; pair?: number } = {}) =>
   spawnEnemy(b, { kind, element: 'fire', x: 200, y: 100, ...over })
+const stop = (b: Battle, e: Enemy, seconds: number) => {
+  e.statuses = [{ kind: 'stun', until: b.time + seconds, value: 0, unit: 'cat', element: 'electric', nextTick: 0 }]
+}
 const plain = { unit: 'dog', element: null, crit: false } as const
 const hurt = (b: Battle, e: Enemy, amount: number) => {
   const before = e.hp
@@ -136,4 +140,161 @@ test('배달 봉투는 이불 유령보다 두 배 넘게 빨리 방어선에 �
     return seconds
   }
   expect(reach('blanket') / reach('delivery')).toBeGreaterThan(2)
+})
+
+describe('구겨진 종이공', () => {
+  const { distance, rest } = ENEMY.paper.hop
+
+  test('맞으면 옆으로 튕기고, 튕긴 직후에는 다시 튕기지 않는다', () => {
+    const b = emptyField()
+    const e = put(b, 'paper')
+    hurt(b, e, 1)
+    run(b, rest / 2)
+    const first = e.x
+    expect(Math.abs(first - 200)).toBeCloseTo(distance)
+    hurt(b, e, 1)
+    run(b, rest / 4)
+    expect(e.x).toBe(first)
+    run(b, rest / 2)
+    hurt(b, e, 1)
+    run(b, rest / 2)
+    expect(Math.abs(e.x - first)).toBeCloseTo(distance)
+  })
+
+  test('벽에 붙어 있으면 안쪽으로 튕긴다', () => {
+    for (const [x, sign] of [[FIELD.spawnLeft, 1], [FIELD.spawnRight, -1]] as const) {
+      const b = emptyField()
+      const e = put(b, 'paper', { x })
+      hurt(b, e, 1)
+      run(b, rest / 2)
+      expect((e.x - x) * sign).toBeCloseTo(distance)
+    }
+  })
+
+  test('기절했으면 튕기지 못한다', () => {
+    const b = emptyField()
+    const e = put(b, 'paper')
+    stop(b, e, 5)
+    hurt(b, e, 1)
+    run(b, 1)
+    expect(e.x).toBe(200)
+  })
+
+  test('다른 적은 맞아도 옆으로 가지 않는다', () => {
+    const b = emptyField()
+    const e = put(b, 'dust')
+    hurt(b, e, 1)
+    run(b, 1)
+    expect(e.x).toBe(200)
+  })
+})
+
+describe('졸린 책', () => {
+  const { every, radius, value } = ENEMY.dozy.mend
+  const field = () => {
+    const b = emptyField()
+    const book = put(b, 'dozy')
+    const near = put(b, 'blanket', { x: 200 + radius * 0.6 })
+    const far = put(b, 'blanket', { x: 200, y: 100 + radius * 2 })
+    for (const e of [book, near, far]) e.hp = e.maxHp * 0.3
+    return { b, book, near, far, before: near.hp }
+  }
+
+  test('때마다 곁의 적만 채워 주고, 자기는 채우지 않는다', () => {
+    const { b, book, near, far, before } = field()
+    expect(run(b, every - 0.1).some((e) => e.type === 'foe-act')).toBe(false)
+    const acts = run(b, 0.2).filter((e) => e.type === 'foe-act')
+    expect(acts).toMatchObject([{ kind: 'dozy', enemyId: book.id }])
+    expect(near.hp - before).toBeCloseTo(book.maxHp * value)
+    expect(far.hp).toBeCloseTo(far.maxHp * 0.3)
+    expect(book.hp).toBeCloseTo(book.maxHp * 0.3)
+  })
+
+  test('최대 체력을 넘겨 채우지 않는다', () => {
+    const { b, near } = field()
+    near.hp = near.maxHp - 0.5
+    run(b, every + 0.1)
+    expect(near.hp).toBe(near.maxHp)
+  })
+
+  test('다친 적이 없으면 펼치지 않고 기다렸다가, 다치면 바로 채워 준다', () => {
+    const { b, near, far } = field()
+    near.hp = near.maxHp
+    far.hp = far.maxHp
+    expect(run(b, every * 2).some((e) => e.type === 'foe-act')).toBe(false)
+    near.hp *= 0.5
+    expect(run(b, 0.1).filter((e) => e.type === 'foe-act')).toHaveLength(1)
+  })
+
+  test('기절한 동안은 펼치지 못한다', () => {
+    const { b, book, near, before } = field()
+    stop(b, book, every * 2)
+    run(b, every * 2 - 0.1)
+    expect(near.hp).toBeCloseTo(before)
+  })
+})
+
+describe('짝 잃은 신발', () => {
+  const pairs = (b: Battle) => {
+    const groups = new Map<number | null, Enemy[]>()
+    for (const e of b.enemies) if (e.kind === 'shoe') groups.set(e.pair, [...(groups.get(e.pair) ?? []), e])
+    return groups
+  }
+
+  test('둘씩 짝을 지어 나온다. 중간 보스에게도 짝이 있다', () => {
+    const plan = makePlan({ stage: 44, midBoss: { kind: 'shoe', element: 'water' } })
+    const b = createBattle(makeInput({ plan, units: [], wallHp: 1e12 }))
+    let mid = null as Enemy | null
+    for (let i = 0; i < WAVE.count * WAVE.every * 30; i++) {
+      step(b)
+      mid ??= b.enemies.find((e) => e.role === 'midBoss') ?? null
+    }
+    expect(b.queue).toEqual([])
+    const groups = pairs(b)
+    expect(groups.size).toBeGreaterThan(5)
+    for (const [pair, both] of groups) {
+      expect(pair).not.toBeNull()
+      expect(both).toHaveLength(2)
+    }
+    expect(groups.get(mid!.pair)!.map((e) => e.role).sort()).toEqual(['midBoss', 'normal'])
+  })
+
+  test('한 짝이 쓰러지면 남은 짝만 빨라진다', () => {
+    const b = emptyField()
+    const [a, mate, other] = [1, 1, 2].map((pair, i) => put(b, 'shoe', { x: 100 + i * 60, pair })) as [Enemy, Enemy, Enemy]
+    a.hp = 0
+    expect(run(b, 0.04).filter((e) => e.type === 'foe-act')).toMatchObject([{ kind: 'shoe', enemyId: mate.id }])
+    const from = [mate.y, other.y]
+    run(b, 1)
+    expect(mate.y - from[0]!).toBeCloseTo(mate.speed * ENEMY.shoe.anger, 0)
+    expect(other.y - from[1]!).toBeCloseTo(other.speed, 0)
+  })
+
+  test('둘이 함께 쓰러지면 아무도 화내지 않는다', () => {
+    const b = emptyField()
+    for (const e of [put(b, 'shoe', { pair: 1 }), put(b, 'shoe', { pair: 1 })]) e.hp = 0
+    expect(run(b, 0.04).filter((e) => e.type === 'foe-act')).toEqual([])
+  })
+})
+
+describe('고집 센 우산', () => {
+  const { blocks, midBlocks } = ENEMY.umbrella
+
+  test('처음 몇 번은 세기와 상관없이 튕겨 내고, 그다음부터는 그대로 아프다', () => {
+    const b = emptyField()
+    const e = put(b, 'umbrella')
+    const events: BattleEvent[] = []
+    for (let i = 0; i < blocks; i++) damageEnemy(b, e, 1e9, plain, events)
+    expect(e.hp).toBe(e.maxHp)
+    expect(events.filter((x) => x.type === 'hit')).toEqual(Array(blocks).fill(expect.objectContaining({ blocked: true, damage: 0 })))
+    expect(hurt(b, e, 10)).toBeCloseTo(10)
+  })
+
+  test('중간 보스는 더 여러 번 튕겨 낸다', () => {
+    const b = emptyField()
+    const e = put(b, 'umbrella', { role: 'midBoss' })
+    for (let i = 0; i < midBlocks; i++) expect(hurt(b, e, 10)).toBe(0)
+    expect(midBlocks).toBeGreaterThan(blocks)
+    expect(hurt(b, e, 10)).toBeCloseTo(10)
+  })
 })

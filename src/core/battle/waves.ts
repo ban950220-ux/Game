@@ -1,4 +1,4 @@
-import { COMBAT, ENEMY_DAMAGE, ENEMY_HP, FIELD, MAIN_BOSS, MID_BOSS, WAVE } from '../../data/balance'
+import { BOSS_ACT, COMBAT, ENEMY_DAMAGE, ENEMY_HP, FIELD, MAIN_BOSS, MID_BOSS, WAVE } from '../../data/balance'
 import { ENEMIES, guardRate, toughness } from '../../data/enemies'
 import { PLACES } from '../../data/places'
 import { placeAt } from '../stage'
@@ -7,7 +7,7 @@ import type { Battle, BattleEvent, BossId, Enemy, EnemyKind, EnemyRole, QueuedSp
 
 export function spawnEnemy(
   b: Battle,
-  o: { kind: EnemyKind; element: Element; role?: EnemyRole; boss?: BossId; x?: number; y?: number },
+  o: { kind: EnemyKind; element: Element; role?: EnemyRole; boss?: BossId; x?: number; y?: number; pair?: number },
 ): Enemy {
   const def = ENEMIES[o.kind]
   const boss = o.role === 'midBoss' ? MID_BOSS : o.role === 'mainBoss' ? MAIN_BOSS : null
@@ -34,6 +34,12 @@ export function spawnEnemy(
     attackIn: COMBAT.enemyAttackEvery,
     statuses: [],
     lastHitBy: null,
+    readyAt: b.time + (o.boss === 'sleepy-tome' ? BOSS_ACT.tome.every : def.mend?.every ?? 0),
+    toX: null,
+    blocks: (o.role === 'midBoss' ? def.midBlocks : def.blocks) ?? 0,
+    pair: o.pair ?? null,
+    angry: false,
+    since: 0,
   }
   b.enemies.push(enemy)
   return enemy
@@ -89,7 +95,9 @@ function planWave(b: Battle): QueuedSpawn[] {
     const at = b.time + (WAVE.spawnSpan * i) / groups.length
     const element = rng.pick(plan.elements)
     const x = FIELD.spawnLeft + rng.next() * (FIELD.spawnRight - FIELD.spawnLeft)
+    const pair = def.anger ? { pair: b.nextId++ } : {}
     return Array.from({ length: def.pack }, (_, n) => ({
+      ...pair,
       at: at + n * 0.25,
       kind,
       element,
@@ -97,7 +105,14 @@ function planWave(b: Battle): QueuedSpawn[] {
       x: def.pack === 1 ? x : clampX(x + (rng.next() - 0.5) * def.radius * def.pack * 2),
     }))
   })
-  if (isMidBoss) spawns.push({ at: b.time, ...plan.midBoss, role: 'midBoss', x: FIELD.width / 2 })
+  if (isMidBoss) {
+    const boss = { at: b.time, ...plan.midBoss, role: 'midBoss' as const, x: FIELD.width / 2 }
+    // 짝이 있는 적은 중간 보스가 되어도 작은 짝을 데리고 나온다
+    if (ENEMIES[boss.kind].anger) {
+      const pair = b.nextId++
+      spawns.push({ ...boss, pair }, { ...boss, pair, role: 'normal', x: clampX(boss.x + ENEMIES[boss.kind].radius * 4) })
+    } else spawns.push(boss)
+  }
   if (mainBoss) {
     const { id: boss, element } = mainBoss
     spawns.push({ at: b.time, kind: 'blanket', element, role: 'mainBoss', boss, x: FIELD.width / 2 })

@@ -1,8 +1,8 @@
-import { BOSS_CONTROL, COMBAT, FIELD, GUARD, SKILL_TIMING, SPECIAL } from '../../data/balance'
+import { BOSS_CONTROL, COMBAT, FIELD, SKILL_TIMING, SPECIAL } from '../../data/balance'
 import { SKILLS, type PassiveStat } from '../../data/companions'
 import { elementMultiplier } from '../element'
 import type { Element, UnitId } from '../types'
-import { isGuarded } from './foes'
+import { damageRate, hopAside, isAfloat } from './foes'
 import { grit } from './specials'
 import type { Battle, BattleEvent, Enemy, StatusKind, UnitState } from './types'
 
@@ -15,15 +15,21 @@ export interface Source {
 export function damageEnemy(b: Battle, e: Enemy, amount: number, by: Source, events: BattleEvent[]): void {
   if (e.hp <= 0) return
   const multiplier = elementMultiplier(by.element, e.element)
+  if (e.blocks > 0) {
+    e.blocks--
+    events.push({ type: 'hit', enemyId: e.id, unit: by.unit, damage: 0, crit: false, multiplier, guarded: false, blocked: true, x: e.x, y: e.y })
+    return
+  }
   const boss = e.role === 'normal' ? 1 : 1 + passiveTotal(b, 'bossDamage')
   const frozen = isFrozen(e) ? 1 + passiveTotal(b, 'frozenDamage') : 1
   // 여럿이 표시해도 가장 큰 것만 듣는다
   const marked = 1 + e.statuses.reduce((max, s) => (s.kind === 'mark' ? Math.max(max, s.value) : max), 0)
-  const guarded = isGuarded(e)
-  const damage = amount * multiplier * boss * frozen * marked * (guarded ? GUARD : 1) * (by.crit ? COMBAT.critMultiplier : 1)
+  const rate = damageRate(e)
+  const damage = amount * multiplier * boss * frozen * marked * rate * (by.crit ? COMBAT.critMultiplier : 1)
   e.hp -= damage
   e.lastHitBy = by.unit
-  events.push({ type: 'hit', enemyId: e.id, unit: by.unit, damage, crit: by.crit, multiplier, guarded, x: e.x, y: e.y })
+  events.push({ type: 'hit', enemyId: e.id, unit: by.unit, damage, crit: by.crit, multiplier, guarded: rate < 1, blocked: false, x: e.x, y: e.y })
+  hopAside(b, e)
   if (by.unit === 'worm') underline(b, e)
 }
 
@@ -51,6 +57,7 @@ export function applyStatus(
 ): void {
   const control = e.role === 'normal' ? 1 : BOSS_CONTROL
   const { kind, value = 0 } = status
+  if (kind === 'root' && isAfloat(e)) return
   const burn = kind === 'burn'
   const holdsBack = !burn && kind !== 'mark'
   const next = {
@@ -68,6 +75,7 @@ export function applyStatus(
 
 /** 위로 밀어낸다. 화면 밖으로는 나가지 않고, 보스는 덜 밀린다. */
 export function pushBack(e: Enemy, by: number): void {
+  if (isAfloat(e)) return
   e.y = Math.min(e.y, Math.max(FIELD.sightY, e.y - by * (e.role === 'normal' ? 1 : BOSS_CONTROL)))
 }
 

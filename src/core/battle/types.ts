@@ -81,12 +81,25 @@ export interface Enemy {
   attackIn: number
   statuses: ActiveStatus[]
   lastHitBy: UnitId | null
+  /** 다음에 튕기거나, 펼치거나, 하품하거나, 번개를 칠 수 있는 때 */
+  readyAt: number
+  /** 종이공이 튕겨 갈 자리, 비 온대의 번개가 떨어질 자리 */
+  toX: number | null
+  /** 앞으로 튕겨 낼 횟수 */
+  blocks: number
+  /** 신발 짝의 번호. 한 짝이 쓰러지면 남은 짝이 화를 낸다 */
+  pair: number | null
+  angry: boolean
+  /** 작심삼일이 날을 세기 시작한 때, 만사귀찮 대왕이 방법을 바꾼 때의 age */
+  since: number
 }
 
 export interface UnitState extends UnitStats {
   x: number
   y: number
   cooldown: number
+  /** 하품이 옮아 from부터 until까지 잔다. 그 전까지는 by번 적의 예고다 */
+  nap: { from: number; until: number; by: number } | null
 }
 
 export interface Shot {
@@ -164,6 +177,7 @@ export interface QueuedSpawn {
   role: EnemyRole
   boss?: BossId
   x: number
+  pair?: number
 }
 
 export type BattleStatus = 'running' | 'choosing' | 'won' | 'lost'
@@ -209,11 +223,13 @@ export type BattleEvent =
   | { type: 'wave'; wave: number }
   | { type: 'spawn'; enemyId: number; kind: EnemyKind; role: EnemyRole; boss: BossId | null; element: Element; wave: number }
   | { type: 'shoot'; unit: UnitId }
-  | { type: 'hit'; enemyId: number; unit: UnitId; damage: number; crit: boolean; multiplier: number; guarded: boolean; x: number; y: number }
+  | { type: 'hit'; enemyId: number; unit: UnitId; damage: number; crit: boolean; multiplier: number; guarded: boolean; blocked: boolean; x: number; y: number }
   | { type: 'kill'; enemyId: number; kind: EnemyKind; role: EnemyRole; x: number; y: number }
   | { type: 'revive'; enemyId: number; x: number; y: number }
-  /** 접시 쏟기, 돌진 예고, 되감기, 쿠션 세우기 */
+  /** 접시 쏟기, 돌진 예고, 되감기, 쿠션 세우기, 날이 바뀜, 하품 예고, 번개 예고, 방법을 바꿈 */
   | { type: 'boss-act'; enemyId: number; boss: BossId; x: number; y: number }
+  /** 졸린 책이 펼쳐짐, 신발이 화를 냄 */
+  | { type: 'foe-act'; enemyId: number; kind: EnemyKind; x: number; y: number; radius: number }
   | { type: 'blast'; x: number; y: number; radius: number }
   | { type: 'wall-hit'; enemyId: number; damage: number; x: number; y: number }
   | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[] }

@@ -76,6 +76,14 @@ export const BOSS_ACT = {
   episode: { every: 8, heal: 0.08, max: 3 },
   /** 쿠션을 down 동안 내리고 up 동안 세운다 */
   sofa: { down: 5, up: 4 },
+  /** 화면에 들어온 뒤 every초를 하루로 쳐서, 날마다 받는 피해의 비율 */
+  days: { every: 10, rate: [0.35, 0.6, 0.85, 1.3] },
+  /** every마다 동료 하나를 warn 뒤에 nap초 동안 재운다 */
+  tome: { every: 8, warn: 1.2, nap: 3.5 },
+  /** stopY에서 멈춰 every마다 번개를 친다. warn 동안 떨어질 자리를 보여 주고, 방어선을 한 번 때릴 때의 power배로 때린다 */
+  rain: { stopY: 170, every: 3, warn: 1, power: 1.6 },
+  /** 남은 체력이 at을 지날 때마다 부르기, 이불, 달려들기로 넘어간다 */
+  king: { at: [2 / 3, 1 / 3], summon: { every: 6, count: 3 }, dash: { every: 5, warn: 0.8, dash: 1, pace: 7 } },
 }
 /** 보스가 있는 스테이지를 통과하면 받는 조각 */
 export const BOSS_SHARDS = { mid: 1, main: 5 }
@@ -106,6 +114,8 @@ export const ENEMY = {
 }
 /** 쿠션이 막는 동안 받는 피해의 비율 */
 export const GUARD = 0.5
+/** 튕겨 내기 한 번을 체력으로 친 값. 한 웨이브의 양을 맞출 때 쓴다 */
+export const BLOCK_WORTH = 0.15
 
 /** 한 장소의 스테이지 수 */
 export const PLACE_STAGES = 10

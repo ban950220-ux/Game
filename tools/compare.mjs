@@ -9,11 +9,13 @@ import { runSim } from './sim.mjs'
 const TEAM = ['owl', 'chick', 'cat', 'mole']
 const POWERS = [0.2, 0.26, 0.34, 0.44, 0.57, 0.74, 0.96]
 const ROWS = {
-  places: [['침실', { stage: 4 }], ['주방', { stage: 14 }], ['거실', { stage: 24 }]],
+  places: [['침실', { stage: 4 }], ['주방', { stage: 14 }], ['거실', { stage: 24 }], ['서재', { stage: 34 }], ['현관', { stage: 44 }]],
   bosses: [
     ['5분만 더', { stage: 5, boss: 'five-more-minutes' }], ['이불 대왕', { stage: 5, boss: 'warm-blanket-king' }],
     ['이따 할게', { stage: 5, boss: 'do-it-later' }], ['배달 대왕', { stage: 5, boss: 'night-rider' }],
     ['한 편만 더', { stage: 5, boss: 'one-more-episode' }], ['소파 대왕', { stage: 5, boss: 'cozy-sofa' }],
+    ['작심삼일', { stage: 5, boss: 'three-days' }], ['백과사전', { stage: 5, boss: 'sleepy-tome' }],
+    ['비 온대', { stage: 5, boss: 'rainy-day' }], ['만사귀찮', { stage: 5, boss: 'lazy-king' }],
   ],
 }
 const FIRST_SIX = ['chick', 'sparrow', 'cat', 'owl', 'worm', 'mole']

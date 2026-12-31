@@ -3,7 +3,9 @@ import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
 import { applyStatus, attackOf, damageEnemy, distance, inField, isDisabled, onScreen, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
-import { actBosses, bossPace, hasteFactor, hasteSources, splitOnDeath } from './foes'
+import {
+  actBosses, angerFactor, bossPace, enrageMate, hasteFactor, hasteSources, isAsleep, mendFoes, slide, splitOnDeath, stopLine, strikeWall, updateNaps,
+} from './foes'
 import { updateSkills, updateZones } from './skills'
 import { burstOnKill, cheerSpeed, emptyDustbin, healWall, holdWall, shellUp, slipFactor, wardFactor } from './specials'
 import type { Battle, BattleEvent, BattleInput, Enemy, Shot, UnitState } from './types'
@@ -36,6 +38,7 @@ export function createBattle(input: BattleInput): Battle {
       x: u.id === 'dog' ? FIELD.dogX : FIELD.companionX[slot++ % FIELD.companionX.length]!,
       y: FIELD.unitY,
       cooldown: 0,
+      nap: null,
     })),
     enemies: [],
     shots: [],
@@ -72,7 +75,9 @@ export function step(b: Battle): BattleEvent[] {
   updateWaves(b, events)
   if (events.some((e) => e.type === 'wave')) shellUp(b, events)
   moveEnemies(b, events)
+  mendFoes(b, events)
   actBosses(b, DT, events)
+  updateNaps(b)
   if (b.wallHp <= 0 && !holdWall(b, events)) {
     b.wallHp = 0
     b.status = 'lost'
@@ -107,23 +112,20 @@ function moveEnemies(b: Battle, events: BattleEvent[]): void {
     e.maxHp = maxHp
 
     if (isDisabled(e)) continue
-    const stopY = def.stopY ?? FIELD.wallY
-    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * bossPace(e) * hasteFactor(ghosts, e) * wardFactor(b, e) * DT)
-    if (e.y < stopY) continue
+    slide(e, DT)
+    const stopY = stopLine(e)
+    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * bossPace(e) * angerFactor(e) * hasteFactor(ghosts, e) * wardFactor(b, e) * DT)
+    // 비 온대는 번개로만 때린다(actBosses)
+    if (e.y < stopY || e.boss === 'rainy-day') continue
     e.attackIn -= DT / slip
     if (e.attackIn > 0) continue
     e.attackIn += COMBAT.enemyAttackEvery
-    if (b.time < b.safeUntil) continue
-    const damage = e.damage * growth
-    const blocked = Math.min(b.shield, damage)
-    b.shield -= blocked
-    b.wallHp -= damage - blocked
-    events.push({ type: 'wall-hit', enemyId: e.id, damage, x: e.x, y: e.y })
+    strikeWall(b, e, e.damage * growth, e.x, events)
   }
 }
 
 function attackWith(b: Battle, unit: UnitState, events: BattleEvent[]): void {
-  if (unit.attacksPerSec <= 0) return
+  if (unit.attacksPerSec <= 0 || isAsleep(b, unit)) return
   unit.cooldown -= DT
   if (unit.cooldown > 0) return
   const gun = unit.id === 'dog' ? b.gun : 'single'
@@ -242,6 +244,7 @@ function removeDead(b: Battle, events: BattleEvent[]): void {
   for (const e of killed) {
     burstOnKill(b, e, events)
     splitOnDeath(b, e)
+    enrageMate(b, e, events)
   }
   emptyDustbin(b, before, events)
 }

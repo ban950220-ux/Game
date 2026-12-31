@@ -1,5 +1,5 @@
 import type { BossId, EnemyKind } from '../core/battle/types'
-import { ENEMY, GUARD } from './balance'
+import { BLOCK_WORTH, ENEMY, GUARD } from './balance'
 
 export interface EnemyDef {
   name: string
@@ -69,5 +69,8 @@ export function guardRate(kind: EnemyKind): number {
   return until === undefined ? 1 : until + (1 - until) / GUARD
 }
 
-/** 쿠션과 갈라지는 접시까지 다 잡는 데 드는 체력 배수. 한 웨이브의 양을 맞출 때 쓴다 */
-export const toughness = (kind: EnemyKind) => ENEMIES[kind].hp * guardRate(kind) + (ENEMIES[kind].split ?? 0) * ENEMIES.plate.hp
+/** 쿠션, 갈라지는 접시, 튕겨 내기까지 다 잡는 데 드는 체력 배수. 한 웨이브의 양을 맞출 때 쓴다 */
+export function toughness(kind: EnemyKind): number {
+  const { hp, split = 0, blocks = 0 } = ENEMIES[kind]
+  return hp * guardRate(kind) + split * ENEMIES.plate.hp + blocks * BLOCK_WORTH
+}

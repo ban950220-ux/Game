@@ -1,6 +1,7 @@
 import { BOSS_CONTROL, CARD, FIELD, GATHER_RADIUS, SKILL_TIMING } from '../../data/balance'
 import { SKILLS, type Effect } from '../../data/companions'
 import { applyStatus, attackOf, damageEnemy, distance, onScreen, passiveTotal, pushBack, targetsByWall } from './combat'
+import { isAfloat, isAsleep } from './foes'
 import type { Battle, BattleEvent, Enemy, SkillState, UnitState } from './types'
 
 type Damage = Extract<Effect, { type: 'damage' }>
@@ -27,6 +28,7 @@ export function updateSkills(b: Battle, dt: number, events: BattleEvent[]): void
   for (const skill of b.skills) {
     const { cooldown, effect } = SKILLS[skill.id]!
     if (effect.type === 'passive' || effect.type === 'bulletElement') continue
+    if (isAsleep(b, ownerOf(b, skill.owner))) continue
     skill.cooldown = Math.max(0, skill.cooldown - dt * haste)
     if (skill.cooldown > 0 || !b.enemies.some((e) => onScreen(e) && (effect.type !== 'damage' || !effect.depth || inFront(e, effect.depth)))) continue
     skill.cooldown = cooldown
@@ -102,6 +104,7 @@ function castGuard(b: Battle, skill: SkillState, seconds: number, events: Battle
 
 /** 모인 곳으로 끌어당긴다. 방어선 쪽으로는 당기지 않는다. */
 function pull(e: Enemy, to: { x: number; y: number }, ratio: number): void {
+  if (isAfloat(e)) return
   const rate = ratio * (e.role === 'normal' ? 1 : BOSS_CONTROL)
   e.x += (to.x - e.x) * rate
   e.y = Math.min(e.y, e.y + (to.y - e.y) * rate)

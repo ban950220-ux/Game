@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { damageEnemy } from '../../../src/core/battle/combat'
-import type { BossId, StagePlan } from '../../../src/core/battle/types'
+import { applyStatus, damageEnemy, pushBack } from '../../../src/core/battle/combat'
+import { gainSkill } from '../../../src/core/battle/skills'
+import type { Battle, BattleEvent, BossId, Enemy, StagePlan } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
-import { BOSS_ACT, GUARD } from '../../../src/data/balance'
+import type { UnitId } from '../../../src/core/types'
+import { BOSS_ACT, FIELD, GUARD } from '../../../src/data/balance'
 import { BOSSES } from '../../../src/data/enemies'
-import { emptyField, makeInput, makePlan, playToEnd, run } from '../../helpers'
+import { emptyField, makeInput, makePlan, makeUnit, playToEnd, run } from '../../helpers'
 
 const bossField = (id: BossId) => {
   const b = emptyField()
@@ -168,4 +170,184 @@ test('어떤 보스가 나와도 끝이 나고, 같은 시드면 똑같이 흘�
     expect(battle.status, id).toBe('won')
     expect(play().events, id).toEqual(events)
   }
+})
+
+const hurtBy = (b: Battle, e: Enemy, amount: number) => {
+  const before = e.hp
+  damageEnemy(b, e, amount, { unit: 'dog', element: null, crit: false }, [])
+  return before - e.hp
+}
+const acts = (events: BattleEvent[]) => events.filter((e) => e.type === 'boss-act').length
+const stop = (b: Battle, e: Enemy, seconds: number) => {
+  e.statuses = [{ kind: 'stun', until: b.time + seconds, value: 0, unit: 'cat', element: 'electric', nextTick: 0 }]
+}
+
+describe("'작심삼일'", () => {
+  const { every, rate } = BOSS_ACT.days
+
+  test('날마다 덜 막고, 사흘이 지나면 오히려 더 아파한다', () => {
+    const { b, boss } = bossField('three-days')
+    run(b, 0.1)
+    const days = rate.map((_, day) => {
+      const lost = hurtBy(b, boss, 10)
+      expect(acts(run(b, every)), `${day + 1}일째`).toBe(day < 3 ? 1 : 0)
+      return lost / 10
+    })
+    days.forEach((d, i) => expect(d).toBeCloseTo(rate[i]!))
+    expect(rate).toHaveLength(4)
+    expect(rate[0]).toBeLessThan(0.5)
+    expect(rate[3]).toBeGreaterThan(1)
+  })
+
+  test('화면에 들어온 때부터 날을 센다', () => {
+    const { b, boss } = bossField('three-days')
+    boss.y = FIELD.sightY - boss.speed * every
+    run(b, every * 1.5)
+    expect(hurtBy(b, boss, 10)).toBeCloseTo(10 * rate[0]!)
+  })
+})
+
+describe("'잠 오는 백과사전'", () => {
+  const { every, warn, nap } = BOSS_ACT.tome
+  const field = (units: UnitId[] = ['dog', 'cat', 'owl']) => {
+    const b = emptyField({ units: units.map((id) => makeUnit(id, { attack: 0.001 })) })
+    const boss = spawnEnemy(b, { kind: 'blanket', element: 'fire', role: 'mainBoss', boss: 'sleepy-tome', y: 100 })
+    return { b, boss }
+  }
+  const shots = (events: BattleEvent[]) => new Set(events.flatMap((e) => (e.type === 'shoot' ? [e.unit] : [])))
+
+  test('하품을 예고하고 동료 하나를 재운다. 자는 동료만 쏘지 않는다', () => {
+    const { b } = field()
+    expect(acts(run(b, every - 0.1))).toBe(0)
+    expect(acts(run(b, 0.2))).toBe(1)
+    const target = b.units.find((u) => u.nap)!
+    expect(target.id).not.toBe('dog')
+    expect(shots(run(b, warn - 0.2))).toContain(target.id)
+    run(b, 0.2)
+    const awake = b.units.filter((u) => u !== target).map((u) => u.id)
+    expect(shots(run(b, nap - 0.3))).toEqual(new Set(awake))
+    run(b, 0.3)
+    expect(target.nap).toBeNull()
+    expect(shots(run(b, 1.5))).toContain(target.id)
+  })
+
+  test('자는 동료의 카드 스킬은 깨어날 때까지 쉰다', () => {
+    const { b } = field(['dog', 'cat'])
+    gainSkill(b, 'cat-1')
+    run(b, every + warn + 0.1)
+    const before = b.skills[0]!.cooldown
+    const casts = run(b, nap - 0.4).filter((e) => e.type === 'skill')
+    expect(casts).toEqual([])
+    expect(b.skills[0]!.cooldown).toBe(before)
+  })
+
+  test('예고하는 사이 기절하거나 쓰러지면 하품이 끊긴다', () => {
+    for (const cut of ['stun', 'kill']) {
+      const { b, boss } = field()
+      run(b, every + 0.1)
+      expect(b.units.some((u) => u.nap)).toBe(true)
+      if (cut === 'stun') stop(b, boss, 0.5)
+      else boss.hp = 0
+      run(b, warn)
+      expect(b.units.some((u) => u.nap), cut).toBe(false)
+    }
+  })
+
+  test('재울 동료가 없으면 하품하지 않는다', () => {
+    const { b } = field(['dog'])
+    expect(acts(run(b, every * 3))).toBe(0)
+  })
+})
+
+describe("'비 온대'", () => {
+  const { stopY, every, warn, power } = BOSS_ACT.rain
+
+  test('밀치기, 묶기, 끌어모으기는 듣지 않고, 느려짐은 듣는다', () => {
+    const { b, boss } = bossField('rainy-day')
+    const owl = { ...makeUnit('owl'), x: 0, y: 0, cooldown: 0, nap: null }
+    pushBack(boss, 50)
+    expect(boss.y).toBe(100)
+    applyStatus(b, boss, { kind: 'root', duration: 5 }, owl, 1)
+    run(b, 1)
+    expect(boss.y - 100).toBeCloseTo(boss.speed, 0)
+    applyStatus(b, boss, { kind: 'slow', duration: 5, value: 0.5 }, owl, 1)
+    const from = boss.y
+    run(b, 1)
+    expect(boss.y - from).toBeCloseTo(boss.speed / 2, 0)
+  })
+
+  test('최대 흡입으로도 끌려오지 않는다', () => {
+    const b = emptyField({ units: [makeUnit('vacuum', { attack: 1, attacksPerSec: 0 })] })
+    const boss = spawnEnemy(b, { kind: 'blanket', element: 'fire', role: 'mainBoss', boss: 'rainy-day', x: 200, y: 100 })
+    // 가운데 유령에게로 모인다
+    const [, ghost] = [240, 300].map((x) => spawnEnemy(b, { kind: 'blanket', element: 'fire', x, y: 100 }))
+    gainSkill(b, 'vacuum-40')
+    run(b, 0.04)
+    expect(ghost!.x).toBeLessThan(300)
+    expect(boss.x).toBe(200)
+  })
+
+  test('멀리 멈춰서, 떨어질 자리를 먼저 보여 주고 번개로 때린다', () => {
+    const { b, boss } = bossField('rainy-day')
+    boss.y = stopY
+    const warned = run(b, 0.1)
+    expect(acts(warned)).toBe(1)
+    const aim = boss.toX!
+    expect(warned.some((e) => e.type === 'wall-hit')).toBe(false)
+    const hits = run(b, warn).filter((e) => e.type === 'wall-hit')
+    expect(hits).toMatchObject([{ enemyId: boss.id, x: aim, damage: boss.damage * power }])
+    expect(boss.y).toBe(stopY)
+    expect(run(b, every * 4).filter((e) => e.type === 'wall-hit').length).toBeGreaterThanOrEqual(3)
+  })
+
+  test('예고하는 사이 기절하면 번개가 끊긴다', () => {
+    const { b, boss } = bossField('rainy-day')
+    boss.y = stopY
+    run(b, 0.1)
+    stop(b, boss, 0.2)
+    expect(run(b, warn + 0.1).some((e) => e.type === 'wall-hit')).toBe(false)
+  })
+})
+
+describe("'만사귀찮 대왕'", () => {
+  const { at, summon, dash } = BOSS_ACT.king
+
+  test('체력이 1/3씩 줄 때마다 방법을 바꾼다: 부르기, 이불, 달려들기', () => {
+    const { b, boss } = bossField('lazy-king')
+    boss.y = 0
+    run(b, summon.every * 2 + 0.1)
+    expect(b.enemies.filter((e) => e.role === 'normal')).toHaveLength(summon.count * 2)
+    expect(hurtBy(b, boss, 10)).toBeCloseTo(10)
+
+    boss.hp = boss.maxHp * at[0]!
+    b.enemies = [boss]
+    expect(acts(run(b, 0.1))).toBe(1)
+    expect(hurtBy(b, boss, 10)).toBeCloseTo(10 * GUARD)
+    run(b, summon.every * 2)
+    expect(b.enemies).toEqual([boss])
+
+    boss.hp = boss.maxHp * at[1]!
+    boss.y = 0
+    expect(acts(run(b, 0.1))).toBe(1)
+    expect(hurtBy(b, boss, 10)).toBeCloseTo(10)
+    const from = boss.y
+    run(b, dash.every)
+    expect(boss.y - from).toBeGreaterThan(boss.speed * dash.pace * (dash.dash - 0.1))
+  })
+
+  test('체력을 되찾아도 지난 방법으로 돌아가지 않는다', () => {
+    const { b, boss } = bossField('lazy-king')
+    boss.hp = boss.maxHp * 0.5
+    run(b, 0.1)
+    boss.hp = boss.maxHp
+    run(b, 0.1)
+    expect(hurtBy(b, boss, 10)).toBeCloseTo(10 * GUARD)
+  })
+
+  test('한 방에 두 선을 지나면 곧바로 달려든다', () => {
+    const { b, boss } = bossField('lazy-king')
+    boss.hp = boss.maxHp * 0.1
+    expect(acts(run(b, 0.1))).toBe(1)
+    expect(hurtBy(b, boss, 10)).toBeCloseTo(10)
+  })
 })
