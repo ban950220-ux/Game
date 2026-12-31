@@ -71,17 +71,27 @@ test('숫자가 망가진 상태는 저장하지 않는다', () => {
   expect(() => serialize({ ...fresh(), gold: Infinity })).toThrow()
 })
 
+/** 새 버전이 채워 넣는 항목 */
+const added = { version: 3, walk: 'not-yet' }
+
 test('1차에서 진행하던 기록은 버전만 바뀌고 그대로 이어진다', () => {
   const raw = readFileSync('tests/fixtures/save-v1.json', 'utf8')
   const old = JSON.parse(raw)
   const { total } = (load(raw) as any).state.missions
   const none = { walk: 0, workout: 0, read: 0, clean: 0, custom: 0 }
-  expect(load(raw)).toEqual({ ok: true, state: { ...old, version: 2, missions: { ...old.missions, total, gifts: none } } })
+  expect(load(raw)).toEqual({ ok: true, state: { ...old, ...added, missions: { ...old.missions, total, gifts: none } } })
   // 남아 있는 날들에서 지금까지 한 횟수를 센다
   const ids = Object.values(old.missions.days as Record<string, string[]>).flat()
   expect(ids.length).toBeGreaterThan(0)
   for (const id of ['walk', 'workout', 'read', 'clean']) expect(total[id], id).toBe(ids.filter((d) => d === id).length)
   expect(total.custom).toBe(ids.filter((d) => d.startsWith('custom-')).length)
+})
+
+test('2차에서 진행하던 기록도 그대로 이어진다', () => {
+  const raw = readFileSync('tests/fixtures/save-v2.json', 'utf8')
+  const old = JSON.parse(raw)
+  expect(old.bestStage).toBeGreaterThan(50)
+  expect(load(raw)).toEqual({ ok: true, state: { ...old, ...added } })
 })
 
 test('세어 둔 횟수가 있으면 날짜 기록으로 다시 세지 않는다', () => {

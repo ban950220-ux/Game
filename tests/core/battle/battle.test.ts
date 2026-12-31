@@ -50,7 +50,7 @@ test('일반 적은 그 판의 속성으로만 나온다', () => {
 })
 
 test('적은 그 스테이지의 장소에 사는 것만 나온다', () => {
-  for (const [stage, id] of [[4, 'bedroom'], [14, 'kitchen'], [24, 'living'], [34, 'bedroom'], [44, 'kitchen']] as const) {
+  for (const [stage, id] of [[4, 'bedroom'], [14, 'kitchen'], [24, 'living'], [34, 'study'], [44, 'entry'], [54, 'bedroom'], [64, 'kitchen']] as const) {
     const seen = new Set<string>()
     for (let seed = 1; seed <= 12; seed++) {
       const plan = makePlan({ stage, midBoss: { kind: PLACES[id].enemies[0]!, element: 'water' } })

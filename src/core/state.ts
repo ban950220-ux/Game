@@ -45,7 +45,7 @@ export interface Settings {
 
 /** 저장되는 게임 기록 전부 */
 export interface GameState {
-  version: 2
+  version: 3
   gold: number
   gems: number
   /** 통과한 가장 높은 스테이지. 하나도 못 깼으면 0 */
@@ -61,6 +61,8 @@ export interface GameState {
   missions: MissionState
   /** 환영 택배를 뜯었는지 */
   welcomed: boolean
+  /** 집을 다 되찾고 산책을 나갔는지. leaving이면 아직 장면을 보지 않았다 */
+  walk: 'not-yet' | 'leaving' | 'done'
   settings: Settings
   /** 방치 골드를 어디까지 계산했는지 (밀리초) */
   lastSeen: number
@@ -71,7 +73,7 @@ export const newCompanion = (): CompanionState => ({ level: 1, star: 1, copies: 
 
 export function newGame(now: number, seed: number): GameState {
   return {
-    version: 2,
+    version: 3,
     gold: 0,
     gems: 0,
     bestStage: 0,
@@ -84,6 +86,7 @@ export function newGame(now: number, seed: number): GameState {
     pity: { count: 0, target: 'chick' },
     missions: { custom: [], days: {}, total: emptyTracks(), gifts: emptyTracks() },
     welcomed: false,
+    walk: 'not-yet',
     settings: { speed: 1, autoCard: true, cardStyle: 'balanced', autoContinue: true, autoTeam: true, sound: true, keepAwake: true },
     lastSeen: now,
     rng: seed >>> 0,

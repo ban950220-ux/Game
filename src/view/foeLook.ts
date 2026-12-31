@@ -23,6 +23,10 @@ const ENEMY_LOOK: Record<EnemyKind, Look> = {
   delivery: { size: 4.2, tall: 1.8, gait: 'scurry', pace: 15 },
   potato: { size: 3.9, tall: 1.9 },
   remote: { size: 5, tall: 2.2, gait: 'float' },
+  paper: { size: 4, tall: 1.7, gait: 'scurry', pace: 10 },
+  dozy: { size: 4.2, tall: 2.3 },
+  shoe: { size: 3.4, tall: 2.2, gait: 'scurry', pace: 9 },
+  umbrella: { size: 4.6, tall: 2.4, gait: 'float' },
 }
 const BOSS_LOOK: Record<BossId, Look> = {
   'five-more-minutes': { size: 3.1, tall: 1.6 },
@@ -31,6 +35,10 @@ const BOSS_LOOK: Record<BossId, Look> = {
   'night-rider': { size: 3.8, tall: 1.9 },
   'one-more-episode': { size: 3.7, tall: 1.75 },
   'cozy-sofa': { size: 3.7, tall: 1.8 },
+  'three-days': { size: 3.8, tall: 1.85 },
+  'sleepy-tome': { size: 3.9, tall: 2 },
+  'rainy-day': { size: 3.7, tall: 1.9, gait: 'float' },
+  'lazy-king': { size: 4, tall: 2.1 },
 }
 
 export const lookOf = (e: Enemy): Look => (e.boss ? BOSS_LOOK[e.boss] : ENEMY_LOOK[e.kind])

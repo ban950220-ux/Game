@@ -55,7 +55,7 @@ export const WAVE = {
   midBossBudget: 0.5,
   lastBudget: 1.7,
   /** 마지막 웨이브에서 떼가 차지하는 몫. 멀리서 멈춰 때리는 벌레는 몰리면 더 버거워서 적게 온다 */
-  hordeShare: { dust: 0.5, bug: 0.4 },
+  hordeShare: { dust: 0.5, bug: 0.4, delivery: 0.4 },
 }
 
 export const ENEMY_HP = { base: 56, perStage: 1.22, perWave: 0.12 }
@@ -95,6 +95,14 @@ export const ENEMY = {
   potato: { hp: 2.2, speed: 13, damage: 2, radius: 23, pack: 1, xp: 5, weight: 3, guardUntil: 0.5 },
   /** radius 안의 다른 적이 value만큼 빨라진다 */
   remote: { hp: 1.2, speed: 17, damage: 0.6, radius: 17, pack: 1, xp: 3, weight: 1.5, haste: { radius: 95, value: 0.35 } },
+  /** 맞으면 옆으로 distance만큼 튕긴다. 한 번 튕기면 rest초 동안은 다시 튕기지 않는다 */
+  paper: { hp: 1, speed: 24, damage: 0.9, radius: 17, pack: 2, xp: 2, weight: 3, hop: { distance: 48, rest: 0.6, speed: 220 } },
+  /** every초마다 radius 안의 다른 적에게 제 체력의 value만큼 채워 준다 */
+  dozy: { hp: 2, speed: 15, damage: 1, radius: 21, pack: 1, xp: 4, weight: 1.5, mend: { every: 4, radius: 95, value: 0.25 } },
+  /** 짝이 쓰러지면 anger배로 빨라진다 */
+  shoe: { hp: 1.3, speed: 20, damage: 1.1, radius: 19, pack: 2, xp: 2, weight: 3, anger: 2 },
+  /** 처음 blocks번은 세기와 상관없이 튕겨 낸다. 중간 보스는 midBlocks번 */
+  umbrella: { hp: 1.7, speed: 17, damage: 1.3, radius: 21, pack: 1, xp: 4, weight: 2.5, blocks: 4, midBlocks: 12 },
 }
 /** 쿠션이 막는 동안 받는 피해의 비율 */
 export const GUARD = 0.5

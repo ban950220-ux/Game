@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { saves } from '../../hosting/saves'
-import { Cloud, CLOUD_KEY } from '../../src/app/cloud'
+import { Cloud, CLOUD_KEY, progressMark } from '../../src/app/cloud'
 import { openStore, RESCUE_KEY, type SaveSlot } from '../../src/app/store'
-import { readCode } from '../../src/core/code'
+import { makeCode, readCode } from '../../src/core/code'
 import { newGame, type GameState } from '../../src/core/state'
 import { CLOUD } from '../../src/data/balance'
 import { memoryDb } from '../hosting/memoryDb'
@@ -336,6 +336,73 @@ describe('다른 기기에서', () => {
     expect(onServer()).toEqual({ version: 99 })
     expect(a.store.state.bestStage).toBe(6)
     expect(await device().cloud.find(code)).toBe('newer')
+  })
+})
+
+describe('새 버전이 항목을 더했을 때', () => {
+  /** 2버전 앱이 하던 대로 서버와 맞춘 기기. 켜면 새 버전으로 열린다 */
+  async function oldDevice(code: string, over: Partial<GameState> = {}) {
+    const a = device()
+    const { version: _, walk: __, ...rest } = { ...newGame(now, 1), bestStage: 24, ...over }
+    const save = { ...rest, version: 2 }
+    a.data['guard-dog'] = JSON.stringify(save)
+    a.data[CLOUD_KEY] = JSON.stringify({ code, rev: 1, savedAt: now, synced: progressMark(save as any), tried: [] })
+    return { save, open: a.open }
+  }
+  async function oldServer(save: object, code: string) {
+    const res = await send('/api/saves', { method: 'POST', body: JSON.stringify(save), headers: { Authorization: `Bearer ${code}` } })
+    expect(res.status).toBe(201)
+  }
+  const CODE = makeCode((n) => new Uint8Array(n).fill(7))
+
+  test('맞춰 둔 기기가 새 버전으로 열려도 바뀐 것이 없으면 보내지 않는다', async () => {
+    const { save, open } = await oldDevice(CODE)
+    await oldServer(save, CODE)
+    const a = open()
+    expect(a.store.state.version).toBe(3)
+    net.log = []
+    await a.cloud.check()
+    await a.wait(CLOUD.everyMs)
+    expect(net.log).toEqual(['GET /api/save'])
+    expect(a.cloud.conflict).toBeNull()
+  })
+
+  test('두 기기가 차례로 새 버전이 되어도, 앞서 간 쪽을 묻지 않고 받는다', async () => {
+    const { save, open } = await oldDevice(CODE)
+    await oldServer(save, CODE)
+    const a = open()
+    a.play({ bestStage: 26 })
+    await a.cloud.push()
+    const b = (await oldDevice(CODE)).open()
+    await b.cloud.check()
+    expect(b.cloud.conflict).toBeNull()
+    expect(b.store.state.bestStage).toBe(26)
+  })
+
+  test('새 버전이 되기 전에 따로 진행했으면 고르게 한다', async () => {
+    const { save, open } = await oldDevice(CODE)
+    await oldServer(save, CODE)
+    const a = open()
+    a.play({ bestStage: 26 })
+    await a.cloud.push()
+    const old = await oldDevice(CODE)
+    const b = old.open()
+    b.data['guard-dog'] = JSON.stringify({ ...old.save, bestStage: 25 })
+    const later = b.open()
+    await later.cloud.check()
+    expect(later.cloud.conflict?.state.bestStage).toBe(26)
+    expect(later.store.state.bestStage).toBe(25)
+  })
+
+  test('산책 장면을 본 것은 따로 진행한 것으로 보지 않는다', async () => {
+    const a = device({ walk: 'leaving' })
+    const b = await joined(await link(a))
+    b.store.dispatch({ type: 'walk-home' })
+    a.play({ bestStage: 7 })
+    await a.cloud.push()
+    await b.cloud.check()
+    expect(b.cloud.conflict).toBeNull()
+    expect(b.store.state.bestStage).toBe(7)
   })
 })
 

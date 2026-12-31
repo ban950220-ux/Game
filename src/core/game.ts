@@ -10,7 +10,7 @@ import {
 } from './missions'
 import { takeGift } from './milestones'
 import { createRng } from './rng'
-import { bossShards } from './stage'
+import { bossShards, isLastBoss } from './stage'
 import { exchangeExtra, starUp, starUpAll } from './stars'
 import type { GameState, Settings } from './state'
 import { companionAttack, dogStat } from './stats'
@@ -32,7 +32,7 @@ export type Action =
   | { type: 'buy-idle' }
   | { type: 'star-up' | 'exchange-extra' | 'set-target'; id: CompanionId }
   | { type: 'equip'; uid: string }
-  | { type: 'merge-all' | 'equip-best' }
+  | { type: 'merge-all' | 'equip-best' | 'walk-home' }
   | { type: 'check-mission' | 'undo-mission'; id: string; day: MissionDay; at: Moment }
   | { type: 'take-gift'; track: Track }
   | { type: 'add-mission'; name: string; rule: string; buff: BuffKind }
@@ -77,6 +77,8 @@ export function reduce(s: GameState, a: Action): GameState {
       return mergeAll(s)
     case 'equip-best':
       return equipBest(s)
+    case 'walk-home':
+      return s.walk === 'leaving' ? { ...s, walk: 'done' } : s
     case 'battle-end':
       return endBattle(s, a)
   }
@@ -100,7 +102,11 @@ function endBattle(s: GameState, { stage, wave, won }: Extract<Action, { type: '
   const { gold, shards, rng } = battleReward(s, stage, wave, won)
   const companions = { ...s.companions }
   for (const { id, amount } of shards) companions[id] = { ...companions[id]!, shards: companions[id]!.shards + amount }
-  const next = { ...s, gold: s.gold + gold, companions, rng, bestStage: won ? Math.max(s.bestStage, stage) : s.bestStage }
+  const next = {
+    ...s, gold: s.gold + gold, companions, rng,
+    bestStage: won ? Math.max(s.bestStage, stage) : s.bestStage,
+    walk: won && s.walk === 'not-yet' && isLastBoss(stage) ? 'leaving' as const : s.walk,
+  }
   return s.settings.autoContinue ? upgradeAll(equipBest(mergeAll(starUpAll(next)))) : next
 }
 

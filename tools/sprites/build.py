@@ -64,12 +64,28 @@ ENEMIES = {
     'one-more-episode': (p.episode, 86, 256),
     'cozy-sofa': (p.sofa, 88, 256),
     'cozy-sofa-guard': (lambda r, B, P, C: p.sofa(r, B, P, C, guard=True), 88, 256),
+    'paper': (p.paper, 46, 150),
+    'dozy': (p.dozy, 62, 190),
+    'shoe': (p.shoe, 47, 130),
+    'umbrella': (p.umbrella, 72, 215),
+    'umbrella-flipped': (lambda r, B, P, C: p.umbrella(r, B, P, C, flipped=True), 72, 215),
+    'three-days': (p.calendar, 88, 262),
+    'three-days-1': (lambda r, B, P, C: p.calendar(r, B, P, C, 1), 88, 262),
+    'three-days-2': (lambda r, B, P, C: p.calendar(r, B, P, C, 2), 88, 262),
+    'three-days-3': (lambda r, B, P, C: p.calendar(r, B, P, C, 3), 88, 262),
+    'sleepy-tome': (p.tome, 88, 290),
+    'rainy-day': (p.rain, 96, 266),
+    'lazy-king': (p.bossking, 92, 276),
+    'lazy-king-guard': (lambda r, B, P, C: p.bossking(r, B, P, C, 'guard'), 92, 276),
+    'lazy-king-rush': (lambda r, B, P, C: p.bossking(r, B, P, C, 'rush'), 92, 276),
 }
 # 방: (그리는 함수, 옆으로 이어 붙일 바닥 무늬의 왼쪽 끝, 폭). 무늬의 가운데가 방의 가운데(210)와 겹친다
 ROOMS = {
     'bedroom': (c.bedroom, 150, 120),
     'kitchen': (p.kitchen, 150, 120),
     'living': (p.living, 0, 420),
+    'study': (p.study, 30, 360),
+    'entry': (p.entry, 30, 360),
 }
 
 

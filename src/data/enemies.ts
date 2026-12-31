@@ -23,6 +23,15 @@ export interface EnemyDef {
   guardUntil?: number
   /** 곁에 있는 적을 빠르게 한다 */
   haste?: { radius: number; value: number }
+  /** 맞으면 옆으로 튕긴다 */
+  hop?: { distance: number; rest: number; speed: number }
+  /** 때마다 곁의 다른 적의 체력을 채워 준다 */
+  mend?: { every: number; radius: number; value: number }
+  /** 짝이 쓰러지면 이만큼 빨라진다. 이 값이 있는 적은 둘씩 짝이 된다 */
+  anger?: number
+  /** 처음 몇 번은 피해를 받지 않는다 */
+  blocks?: number
+  midBlocks?: number
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -35,6 +44,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   delivery: { name: '배달 봉투', desc: '약하지만 아주 빨라요', ...ENEMY.delivery },
   potato: { name: '소파 감자', desc: '쿠션이 있는 동안 절반만 아파해요', ...ENEMY.potato },
   remote: { name: '리모컨 유령', desc: '곁에 있는 적을 빠르게 해요', ...ENEMY.remote },
+  paper: { name: '구겨진 종이공', desc: '맞으면 옆으로 튕겨요', ...ENEMY.paper },
+  dozy: { name: '졸린 책', desc: '곁에 있는 적의 기운을 채워 줘요', ...ENEMY.dozy },
+  shoe: { name: '짝 잃은 신발', desc: '한 짝만 남으면 화가 나서 빨라져요', ...ENEMY.shoe },
+  umbrella: { name: '고집 센 우산', desc: '처음 몇 번은 튕겨 내요', ...ENEMY.umbrella },
 }
 
 export const BOSSES: Record<BossId, { name: string; desc: string }> = {
@@ -44,6 +57,10 @@ export const BOSSES: Record<BossId, { name: string; desc: string }> = {
   'night-rider': { name: '심야 배달 대왕', desc: '부릉거린 뒤 확 달려들어요' },
   'one-more-episode': { name: '한 편만 더', desc: '되감기로 체력을 세 번까지 되찾아요' },
   'cozy-sofa': { name: '푹신한 소파 대왕', desc: '쿠션을 세우면 절반만 아파해요' },
+  'three-days': { name: '작심삼일', desc: '처음엔 단단하지만 사흘이 지나면 꺾여요' },
+  'sleepy-tome': { name: '잠 오는 백과사전', desc: '하품으로 우리 동료를 재워요' },
+  'rainy-day': { name: '비 온대', desc: '떠 있어서 밀리지 않고, 멀리서 번개를 쳐요' },
+  'lazy-king': { name: '만사귀찮 대왕', desc: '아플 때마다 다른 수를 써요' },
 }
 
 /** 쿠션 때문에 체력보다 몇 배 더 때려야 하는지 */

@@ -3,11 +3,18 @@ import type { CompanionId, Element, UnitId } from '../types'
 import type { Rng } from '../rng'
 
 /** plate는 설거지 탑이 갈라지거나 보스가 쏟을 때만 나온다 */
-export type EnemyKind = 'blanket' | 'dust' | 'ramen' | 'bug' | 'dishes' | 'plate' | 'delivery' | 'potato' | 'remote'
+export type EnemyKind =
+  | 'blanket' | 'dust' | 'ramen' | 'bug'
+  | 'dishes' | 'plate' | 'delivery'
+  | 'potato' | 'remote'
+  | 'paper' | 'dozy'
+  | 'shoe' | 'umbrella'
 export type BossId =
   | 'five-more-minutes' | 'warm-blanket-king'
   | 'do-it-later' | 'night-rider'
   | 'one-more-episode' | 'cozy-sofa'
+  | 'three-days' | 'sleepy-tome'
+  | 'rainy-day' | 'lazy-king'
 export type EnemyRole = 'normal' | 'midBoss' | 'mainBoss'
 
 export interface StagePlan {

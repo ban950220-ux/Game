@@ -2,7 +2,7 @@ import type { BossId, EnemyKind } from '../core/battle/types'
 import type { Element } from '../core/types'
 import type { WAVE } from './balance'
 
-export type PlaceId = 'bedroom' | 'kitchen' | 'living'
+export type PlaceId = 'bedroom' | 'kitchen' | 'living' | 'study' | 'entry'
 
 export interface PlaceDef {
   name: string
@@ -26,6 +26,14 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
   living: {
     name: '거실', enemies: ['potato', 'remote', 'bug', 'blanket'], horde: 'bug',
     bosses: [{ id: 'one-more-episode', element: 'electric' }, { id: 'cozy-sofa', element: 'wood' }],
+  },
+  study: {
+    name: '서재', enemies: ['paper', 'dozy', 'bug', 'dust'], horde: 'dust',
+    bosses: [{ id: 'three-days', element: 'wood' }, { id: 'sleepy-tome', element: 'water' }],
+  },
+  entry: {
+    name: '현관', enemies: ['shoe', 'umbrella', 'delivery', 'potato'], horde: 'delivery',
+    bosses: [{ id: 'rainy-day', element: 'electric' }, { id: 'lazy-king', element: 'earth' }],
   },
 }
 

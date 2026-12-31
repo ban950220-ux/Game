@@ -87,3 +87,21 @@ test('보스가 있는 스테이지를 이기면 가진 동료의 조각을 받�
   expect(shards(reduce(manual(at(4)), won(5)))).toBe(6)
   expect(shards(reduce(manual(at(4)), lost(5, 10)))).toBe(0)
 })
+
+test('만사귀찮 대왕을 처음 이기면 산책을 나갈 때가 되고, 한 번만 그렇다', () => {
+  const king = 50
+  expect(reduce(at(48), won(49)).walk).toBe('not-yet')
+  expect(reduce(at(49), lost(king, 10)).walk).toBe('not-yet')
+  const s = reduce(at(49), won(king))
+  expect(s.walk).toBe('leaving')
+  const back = reduce(s, { type: 'walk-home' })
+  expect(back.walk).toBe('done')
+  expect(reduce(back, won(king)).walk).toBe('done')
+  expect(reduce(back, { type: 'walk-home' })).toBe(back)
+})
+
+test('2차에서 50스테이지를 이미 넘은 기록은 다음에 대왕을 이길 때 산책을 나간다', () => {
+  const s = reduce(at(64), won(65))
+  expect(s.walk).toBe('not-yet')
+  expect(reduce(at(99), won(100)).walk).toBe('leaving')
+})

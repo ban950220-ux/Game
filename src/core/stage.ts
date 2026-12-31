@@ -5,7 +5,7 @@ import type { BossId, EnemyKind, StagePlan } from './battle/types'
 import { createRng, type Rng } from './rng'
 import type { Element } from './types'
 
-/** 세 장소를 한 바퀴 도는 데 걸리는 스테이지 수 */
+/** 모든 장소를 한 바퀴 도는 데 걸리는 스테이지 수 */
 const ROUND = PLACE_STAGES * PLACE_IDS.length
 
 /** 이 스테이지가 있는 곳. hard는 몇 번째 어려움인지(처음은 0), step은 그 장소에서 몇 번째인지(1부터) */
@@ -38,6 +38,9 @@ export function nextMainBoss(stage: number): { stage: number; id: BossId; elemen
   const { id, element } = PLACES[place].bosses[step / MAIN_BOSS.every - 1]!
   return { stage: at, id, element: hard === 0 ? element : createRng(at).pick(ELEMENT_IDS) }
 }
+
+/** 마지막 장소의 마지막 보스가 나오는 스테이지인지. 이기면 집을 다 되찾은 것이다 */
+export const isLastBoss = (stage: number) => stage % ROUND === 0
 
 /** 새 장소의 첫 스테이지면 전에 본 적 없는 적들. 첫 장소는 모든 적이 처음이라 따로 알리지 않는다. */
 export function newFoes(stage: number): EnemyKind[] {

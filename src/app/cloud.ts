@@ -2,7 +2,7 @@ import { makeCode, readCode } from '../core/code'
 import { parseSave, serialize } from '../core/save'
 import { newGame, type GameState } from '../core/state'
 import { CLOUD } from '../data/balance'
-import type { SaveSlot, Store } from './store'
+import { SAVE_KEY, type SaveSlot, type Store } from './store'
 
 export const CLOUD_KEY = 'guard-dog-cloud'
 export const OFFERED_KEY = 'guard-dog-cloud-offered'
@@ -61,6 +61,21 @@ export class Cloud {
     this.link = readLink(this.get(CLOUD_KEY))
     this.wasOffered = this.get(OFFERED_KEY) !== null
     this.lastTry = tools.now()
+    this.carryOver()
+  }
+
+  /**
+   * 새 버전이 기록에 항목을 더하면 진행을 견주는 값도 달라진다. 저장된 옛 기록의 값과 같았으면 지금 기록의 값으로 바꿔 적는다.
+   * 그러지 않으면 새 버전으로 연 것만으로 따로 진행했다고 본다.
+   */
+  private carryOver(): void {
+    try {
+      const saved = JSON.parse(this.get(SAVE_KEY)!) as GameState
+      if (!this.link || saved.version === this.store.state.version) return
+      const before = progressMark(saved)
+      const now = (mark: string) => (mark === before ? progressMark(this.store.state) : mark)
+      this.setLink({ ...this.link, synced: now(this.link.synced), tried: this.link.tried.map(now) })
+    } catch { /* 기록이 없거나 깨졌다. 따로 다룬다 */ }
   }
 
   /** 새 코드를 만들고 지금 기록을 올린다. */
@@ -306,8 +321,11 @@ function readLink(raw: string | null): Link | null {
   }
 }
 
-/** 진행을 견주는 값. 가만히 두어도 바뀌는 방치 골드와 시각, 자동 편성이 짠 팀, 기기마다 다를 수 있는 설정은 빼고 본다 */
-export function progressMark({ gold: _, lastSeen: __, settings, team, ...rest }: GameState): string {
+/**
+ * 진행을 견주는 값. 가만히 두어도 바뀌는 방치 골드와 시각, 자동 편성이 짠 팀, 기기마다 다를 수 있는 설정,
+ * 한 번 보면 되는 장면은 빼고 본다. 뺀 것을 도로 넣거나 더 빼면 옛 버전이 남긴 값과 달라진다(carryOver).
+ */
+export function progressMark({ gold: _, lastSeen: __, walk: ___, settings, team, ...rest }: GameState): string {
   const text = JSON.stringify(settings.autoTeam ? rest : { ...rest, team }, (_key, v: unknown) =>
     typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)
   // 53비트 해시(cyrb53). 우연히 같을 일이 없으면 되고, 숨기려는 값이 아니다

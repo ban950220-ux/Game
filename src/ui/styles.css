@@ -52,6 +52,8 @@ img { object-fit: contain; }
 .battle[data-place=bedroom] { background-image: url('../assets/floors/bedroom.svg'); }
 .battle[data-place=kitchen] { background-image: url('../assets/floors/kitchen.svg'); }
 .battle[data-place=living] { background-image: url('../assets/floors/living.svg'); }
+.battle[data-place=study] { background-image: url('../assets/floors/study.svg'); }
+.battle[data-place=entry] { background-image: url('../assets/floors/entry.svg'); }
 .stage { position: relative; height: 100%; aspect-ratio: 420 / 460; margin: 0 auto; }
 .stage canvas { display: block; width: 100%; height: 100%; }
 .wide .battle { height: 100dvh; border: 0; }

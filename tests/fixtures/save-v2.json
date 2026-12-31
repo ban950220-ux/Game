@@ -1,0 +1,244 @@
+{
+ "version": 2,
+ "gold": 560510212.4868536,
+ "gems": 300,
+ "bestStage": 64,
+ "dog": {
+  "attack": 115,
+  "speed": 49,
+  "crit": 46,
+  "wall": 115
+ },
+ "companions": {
+  "cat": {
+   "level": 114,
+   "star": 4,
+   "copies": 2,
+   "shards": 19
+  },
+  "owl": {
+   "level": 115,
+   "star": 4,
+   "copies": 0,
+   "shards": 11
+  },
+  "raccoon": {
+   "level": 114,
+   "star": 3,
+   "copies": 0,
+   "shards": 25
+  },
+  "sparrow": {
+   "level": 114,
+   "star": 3,
+   "copies": 1,
+   "shards": 3
+  },
+  "chick": {
+   "level": 1,
+   "star": 4,
+   "copies": 0,
+   "shards": 3
+  },
+  "mole": {
+   "level": 1,
+   "star": 2,
+   "copies": 0,
+   "shards": 9
+  }
+ },
+ "team": [
+  "owl",
+  "cat",
+  "raccoon",
+  "sparrow"
+ ],
+ "items": [
+  {
+   "uid": "i3",
+   "kind": "squeaky-machinegun",
+   "grade": 2
+  },
+  {
+   "uid": "i22",
+   "kind": "tug-rope",
+   "grade": 2
+  },
+  {
+   "uid": "i28",
+   "kind": "bell-collar",
+   "grade": 2
+  },
+  {
+   "uid": "i51",
+   "kind": "bell-collar",
+   "grade": 2
+  },
+  {
+   "uid": "i61",
+   "kind": "bell-collar",
+   "grade": 1
+  },
+  {
+   "uid": "i63",
+   "kind": "bell-collar",
+   "grade": 1
+  },
+  {
+   "uid": "i73",
+   "kind": "squeaky-machinegun",
+   "grade": 3
+  },
+  {
+   "uid": "i74",
+   "kind": "tug-rope",
+   "grade": 3
+  },
+  {
+   "uid": "i75",
+   "kind": "bone-pistol",
+   "grade": 0
+  },
+  {
+   "uid": "i76",
+   "kind": "squeaky-machinegun",
+   "grade": 0
+  },
+  {
+   "uid": "i79",
+   "kind": "red-scarf",
+   "grade": 0
+  },
+  {
+   "uid": "i81",
+   "kind": "bell-collar",
+   "grade": 0
+  },
+  {
+   "uid": "i82",
+   "kind": "tug-rope",
+   "grade": 1
+  }
+ ],
+ "equipped": {
+  "gun": "i73",
+  "scarf": "i28",
+  "toy": "i74"
+ },
+ "nextId": 84,
+ "pity": {
+  "count": 40,
+  "target": "chick"
+ },
+ "missions": {
+  "custom": [
+   {
+    "id": "custom-83",
+    "name": "물 마시기",
+    "rule": "여덟 잔",
+    "buff": "reroll",
+    "custom": true
+   }
+  ],
+  "days": {
+   "1970-01-01": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-02": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-03": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-04": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-05": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-06": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-07": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-08": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-09": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-10": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-11": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-12": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ]
+  },
+  "total": {
+   "walk": 12,
+   "workout": 12,
+   "read": 12,
+   "clean": 12,
+   "custom": 0
+  },
+  "gifts": {
+   "walk": 10,
+   "workout": 10,
+   "read": 10,
+   "clean": 10,
+   "custom": 0
+  }
+ },
+ "welcomed": true,
+ "settings": {
+  "speed": 1,
+  "autoCard": true,
+  "cardStyle": "defense",
+  "autoContinue": true,
+  "autoTeam": true,
+  "sound": false,
+  "keepAwake": true
+ },
+ "lastSeen": 1024241950.0000001,
+ "rng": 676104478
+}
