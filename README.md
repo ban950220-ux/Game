@@ -28,6 +28,7 @@
 - [1차 버전 개발 계획](docs/superpowers/plans/2026-12-29-guard-dog-v1.md)
 - [2차 버전 설계](docs/superpowers/specs/2026-12-31-guard-dog-v2-design.md)
 - [2차 버전 개발 계획](docs/superpowers/plans/2026-12-31-guard-dog-v2.md)
+- [3차 버전 설계](docs/superpowers/specs/2026-12-31-guard-dog-v3-design.md)
 - [인터넷에 올리기 확인 목록](docs/deploy.md)
 - [개발 기록](docs/progress.md)
 - [성장 속도 맞추기](docs/balance.md)
