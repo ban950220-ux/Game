@@ -136,10 +136,10 @@ export const SKILL = {
   chick10: { cooldown: 6, power: 2.4, radius: 55 },
   chick25: { cooldown: 8, power: 3.4, radius: 26, status: { duration: 3, value: 0.5 } },
   chick40: { cooldown: 13, power: 6, radius: 110 },
-  mole1: { cooldown: 4, power: 2, push: 45 },
-  mole10: { cooldown: 7, power: 5.5 },
-  mole25: { cooldown: 14, ratio: 0.12 },
-  mole40: { cooldown: 15, power: 2, status: { duration: 1.2 } },
+  mole1: { cooldown: 4, power: 2.4, push: 45 },
+  mole10: { cooldown: 7, power: 6.2 },
+  mole25: { cooldown: 12, ratio: 0.18 },
+  mole40: { cooldown: 13, power: 4, status: { duration: 1.5 } },
   sparrow1: { cooldown: 3, power: 0.6, hits: 5 },
   sparrow10: { cooldown: 5, power: 1.8, count: 3 },
   sparrow25: { value: 1 },
@@ -221,7 +221,7 @@ export const SPECIAL = {
 
 /** 뽑기. rates와 itemGrades(일반, 희귀, 영웅, 전설)는 화면에 그대로 공개한다 */
 export const GACHA = {
-  price: 50, pity: 50, welcomeCount: 10, goldHours: 12, shards: [1, 3] as const,
+  price: 50, pity: 50, welcomeCount: 10, goldHours: 14, shards: [1, 3] as const,
   rates: { companion: 0.13, item: 0.35, shards: 0.35, gold: 0.17 },
   itemGrades: [0.75, 0.2, 0.05, 0],
 }
