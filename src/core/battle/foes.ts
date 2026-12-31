@@ -2,6 +2,7 @@ import { BOSS_ACT, BOSS_CONTROL, FIELD, GUARD, MAIN_BOSS } from '../../data/bala
 import { ENEMIES } from '../../data/enemies'
 import { distance, isDisabled, onScreen, speedFactor } from './combat'
 import { slipFactor } from './specials'
+import { prick } from './tricks'
 import type { Battle, BattleEvent, Enemy, EnemyKind, UnitState } from './types'
 import { clampX, spawnEnemy } from './waves'
 
@@ -111,7 +112,9 @@ export function bossPace(e: Enemy): number {
 
 /** 방어선을 때린다. 보호막이 먼저 깎이고, 버티는 동안은 깎이지 않는다. */
 export function strikeWall(b: Battle, e: Enemy, damage: number, x: number, events: BattleEvent[]): void {
+  prick(b, e, events)
   if (b.time < b.safeUntil) return
+  b.taken += damage
   const blocked = Math.min(b.shield, damage)
   b.shield -= blocked
   b.wallHp -= damage - blocked

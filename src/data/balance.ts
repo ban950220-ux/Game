@@ -30,6 +30,11 @@ export const UNIT = {
   gorilla: { attack: 10, attacksPerSec: 0.7, critChance: 0.05 },
   turtle: { attack: 9, attacksPerSec: 0.8, critChance: 0.05 },
   vacuum: { attack: 7, attacksPerSec: 1.1, critChance: 0.05 },
+  fox: { attack: 7, attacksPerSec: 1, critChance: 0.05 },
+  parrot: { attack: 7, attacksPerSec: 1.1, critChance: 0.05 },
+  hedgehog: { attack: 10, attacksPerSec: 0.7, critChance: 0.05 },
+  squirrel: { attack: 8, attacksPerSec: 0.9, critChance: 0.05 },
+  duck: { attack: 7, attacksPerSec: 1, critChance: 0.05 },
 }
 
 export const COMBAT = {
@@ -139,9 +144,23 @@ export const SKILL_TIMING = { hitEvery: 0.14, tickEvery: 0.5, shotSpread: 14 }
 /** 끌어모을 자리를 찾을 때 한 무리로 보는 거리 */
 export const GATHER_RADIUS = 70
 
+/** 불씨는 붙은 지 delay초 뒤에 터져서 radius 안의 적이 함께 다친다 */
+export const EMBER = { delay: 2, radius: 55 }
+/** 다람쥐가 모아 둘 수 있는 도토리 */
+export const ACORNS = { max: 12 }
+/** 숨겨 둔 도토리를 밟았다고 보는 거리 */
+export const TRAP_STEP = 16
+/** 따라 하는 스킬들 사이의 간격, 신청곡으로 한 번 더 나가기까지의 시간 */
+export const ECHO = { gap: 0.25, again: 0.4 }
+/** 적이 방어선을 때릴 자리에 이만큼 다가오면 웅크린다 */
+export const THORNS_WAIT = 40
+/** 방어선이 이보다 덜 찼을 때만 채우는 스킬을 쓴다 */
+export const WORTH_MENDING = 0.97
+
 /**
  * power는 주인 공격력의 배수, cooldown과 duration은 초, slow의 value는 줄어드는 속도 비율.
- * push는 위로 밀어내는 거리, gather는 모인 곳으로 끌어당기는 비율, depth는 방어선 앞의 거리
+ * push는 위로 밀어내는 거리, gather는 모인 곳으로 끌어당기는 비율, depth는 방어선 앞의 거리.
+ * ratio, heal, healPerHit는 방어선 최대 체력에 대한 비율
  */
 export const SKILL = {
   dog1: { value: 1 },
@@ -188,6 +207,33 @@ export const SKILL = {
   vacuum10: { cooldown: 7, power: 1.6, count: 3, status: { duration: 1.2 } },
   vacuum25: { cooldown: 7, power: 1.3, hits: 5 },
   vacuum40: { cooldown: 14, power: 1.8, gather: 0.75 },
+  fox1: { cooldown: 4, power: 0.5, count: 3, status: { duration: EMBER.delay, value: 0.85 } },
+  fox10: { cooldown: 7, power: 0.5, depth: 150, status: { duration: EMBER.delay, value: 1 } },
+  /** power는 바로 터뜨릴 때 불씨의 피해에 곱하는 값 */
+  fox25: { cooldown: 7, power: 2.5 },
+  fox40: { cooldown: 13, power: 1.6, radius: 105, duration: 7 },
+  parrot1: { cooldown: 3.5, power: 1.9, count: 3 },
+  /** power는 따라 한 스킬의 위력에 곱하는 값 */
+  parrot10: { cooldown: 6, power: 0.6, count: 1 },
+  parrot25: { cooldown: 11, value: 0.2, seconds: 5 },
+  parrot40: { cooldown: 13, power: 0.7, count: 3 },
+  /** angle은 부채꼴의 반쪽 각도(라디안), radius는 닿는 거리 */
+  hedgehog1: { cooldown: 4, power: 2.4, radius: 300, angle: 0.35 },
+  hedgehog10: { cooldown: 9, power: 1.8, seconds: 5 },
+  /** every초 뒤에 돌아온다 */
+  hedgehog25: { cooldown: 7, power: 2.8, radius: 28, hits: 2, every: 0.7 },
+  /** 방어선 최대 체력만큼 맞을 때마다 per배씩 더 세지고, max까지만 친다 */
+  hedgehog40: { cooldown: 13, power: 4, soak: { per: 4, max: 0.75 } },
+  squirrel1: { cooldown: 3, power: 3.2, stash: 1 },
+  /** 도토리 하나의 위력. min개가 모여야 쏟는다 */
+  squirrel10: { cooldown: 6, power: 1.4, min: 3 },
+  /** 한 번에 count개, 모두 max개까지 */
+  squirrel25: { cooldown: 8, power: 4, radius: 55, count: 2, max: 6 },
+  squirrel40: { cooldown: 11, power: 4.2, radius: 100, perAcorn: 0.12 },
+  duck1: { cooldown: 3.5, power: 3.5, healPerHit: 0.015 },
+  duck10: { cooldown: 11, ratio: 0.12, seconds: 5 },
+  duck25: { cooldown: 7, power: 2.5, count: 4, healPerHit: 0.01 },
+  duck40: { cooldown: 15, ratio: 0.2, boost: { value: 0.35, seconds: 7 } },
 }
 
 /** 출전 준비와 결과 화면에서 저절로 넘어가기까지의 시간 */
@@ -213,6 +259,11 @@ export const LINK = {
   lava: { cooldown: 9, power: 4.5, radius: 50, status: { duration: 3, value: 0.6 } },
   magnet: { cooldown: 11, power: 2, depth: 140, push: 80, shield: 0.1 },
   overheat: { cooldown: 12, power: 7, radius: 125 },
+  potato: { cooldown: 8, power: 1.8, count: 4, status: { duration: EMBER.delay, value: 1.8 } },
+  chorus: { cooldown: 14, power: 0.6 },
+  prickle: { cooldown: 10, power: 2.4, depth: 120, status: { duration: 1.6 } },
+  bank: { cooldown: 11, power: 2.6, radius: 100, shield: 0.08, stash: 3 },
+  mop: { cooldown: 12, power: 1.6, push: 60, heal: 0.06 },
 }
 
 /** 추천 팀을 고르는 점수. skillsPerSec는 스킬까지 더한 초당 공격 횟수를 어림한 값 */
@@ -237,12 +288,20 @@ export const SPECIAL = {
   turtle: { shield: [0.04, 0.08] as const },
   /** 이만큼 잡을 때마다 한 줄을 쓴다 */
   vacuum: { every: [30, 20] as const, power: 3, radius: 24 },
+  /** 불씨가 터지면 reach 안의 적 몇에게, share만큼의 세기로 옮겨붙는다 */
+  fox: { spread: [1, 2] as const, share: 0.8, reach: 130 },
+  /** 카드 스킬이 한 번 더 나갈 확률 */
+  parrot: { again: [0.12, 0.22] as const },
+  /** 방어선을 때린 적이 고슴도치 공격력의 이만큼 다친다 */
+  hedgehog: { power: [0.5, 1] as const },
+  squirrel: { acorns: [2, 4] as const },
+  duck: { more: [0.25, 0.5] as const },
 }
 
 /** 뽑기. rates와 itemGrades(일반, 희귀, 영웅, 전설)는 화면에 그대로 공개한다 */
 export const GACHA = {
   price: 50, pity: 50, welcomeCount: 10, goldHours: 14, shards: [1, 3] as const,
-  rates: { companion: 0.13, item: 0.35, shards: 0.35, gold: 0.17 },
+  rates: { companion: 0.15, item: 0.35, shards: 0.35, gold: 0.15 },
   itemGrades: [0.75, 0.2, 0.05, 0],
 }
 

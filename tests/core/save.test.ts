@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { parseSave, serialize } from '../../src/core/save'
-import { newGame } from '../../src/core/state'
+import { newCompanion, newGame } from '../../src/core/state'
+import { JOINS } from '../../src/data/companions'
 
 const fresh = () => newGame(1000, 7)
 const load = (raw: string) => parseSave(raw, fresh())
@@ -72,7 +73,7 @@ test('숫자가 망가진 상태는 저장하지 않는다', () => {
 })
 
 /** 새 버전이 채워 넣는 항목 */
-const added = { version: 3, walk: 'not-yet' }
+const added = { version: 3, walk: 'not-yet', greet: [] }
 
 test('1차에서 진행하던 기록은 버전만 바뀌고 그대로 이어진다', () => {
   const raw = readFileSync('tests/fixtures/save-v1.json', 'utf8')
@@ -91,7 +92,10 @@ test('2차에서 진행하던 기록도 그대로 이어진다', () => {
   const raw = readFileSync('tests/fixtures/save-v2.json', 'utf8')
   const old = JSON.parse(raw)
   expect(old.bestStage).toBeGreaterThan(50)
-  expect(load(raw)).toEqual({ ok: true, state: { ...old, ...added } })
+  // 이미 지난 스테이지의 새 동료는 팀에서 가장 낮은 레벨로 합류한다
+  const greet = JOINS.map((j) => j.id)
+  const friends = Object.fromEntries(greet.map((id) => [id, { ...newCompanion(), level: 114 }]))
+  expect(load(raw)).toEqual({ ok: true, state: { ...old, ...added, greet, companions: { ...old.companions, ...friends } } })
 })
 
 test('세어 둔 횟수가 있으면 날짜 기록으로 다시 세지 않는다', () => {

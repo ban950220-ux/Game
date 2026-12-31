@@ -63,6 +63,8 @@ export interface GameState {
   welcomed: boolean
   /** 집을 다 되찾고 산책을 나갔는지. leaving이면 아직 장면을 보지 않았다 */
   walk: 'not-yet' | 'leaving' | 'done'
+  /** 합류했지만 아직 인사하지 않은 동료. 만난 순서대로 */
+  greet: CompanionId[]
   settings: Settings
   /** 방치 골드를 어디까지 계산했는지 (밀리초) */
   lastSeen: number
@@ -87,6 +89,7 @@ export function newGame(now: number, seed: number): GameState {
     missions: { custom: [], days: {}, total: emptyTracks(), gifts: emptyTracks() },
     welcomed: false,
     walk: 'not-yet',
+    greet: [],
     settings: { speed: 1, autoCard: true, cardStyle: 'balanced', autoContinue: true, autoTeam: true, sound: true, keepAwake: true },
     lastSeen: now,
     rng: seed >>> 0,

@@ -1,5 +1,6 @@
 import { UNITS } from '../data/companions'
 import { ITEMS } from '../data/items'
+import { joinFriends } from './friends'
 import { countDays } from './milestones'
 import { newCompanion, type GameState } from './state'
 
@@ -38,11 +39,13 @@ export function parseSave(raw: string, fresh: GameState): LoadResult {
     )
     if (record(data.missions ?? {}).total === undefined) s.missions.total = countDays(s.missions.days)
     s.team = s.team.filter((id) => s.companions[id])
+    s.greet = s.greet.filter((id) => s.companions[id])
     for (const slot of ['gun', 'scarf', 'toy'] as const) {
       const uid = worn[slot] ?? null
       s.equipped[slot] = s.items.some((i) => i.uid === uid) ? (uid as string) : null
     }
-    return { ok: true, state: s }
+    // 새 동료가 생기기 전에 그 스테이지를 지난 기록이면 지금 합류한다
+    return { ok: true, state: joinFriends(s) }
   } catch {
     return { ok: false, reason: 'broken' }
   }

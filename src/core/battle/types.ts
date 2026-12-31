@@ -45,10 +45,10 @@ export interface BattleInput {
   gun?: GunKind
 }
 
-/** bubble은 비눗방울에 갇힌 것 */
-export type StatusKind = 'slow' | 'freeze' | 'stun' | 'sleep' | 'bubble' | 'root' | 'burn' | 'mark'
+/** bubble은 비눗방울에 갇힌 것, ember는 끝날 때 터지는 불씨 */
+export type StatusKind = 'slow' | 'freeze' | 'stun' | 'sleep' | 'bubble' | 'root' | 'burn' | 'mark' | 'ember'
 
-/** 적에게 걸린 상태. burn은 초당 피해, slow는 줄어드는 속도 비율, mark는 더 받는 피해 비율을 value에 담는다. */
+/** 적에게 걸린 상태. burn은 초당 피해, slow는 줄어드는 속도 비율, mark는 더 받는 피해 비율, ember는 터질 때의 피해를 value에 담는다. */
 export interface ActiveStatus {
   kind: StatusKind
   until: number
@@ -56,6 +56,8 @@ export interface ActiveStatus {
   unit: UnitId
   element: Element | null
   nextTick: number
+  /** 다른 불씨에서 옮겨붙은 불씨 */
+  spread?: boolean
 }
 
 export interface Enemy {
@@ -142,6 +144,8 @@ export interface SkillState {
   owner: UnitId
   rank: number
   cooldown: number
+  /** 마지막으로 쓸 때 비운 도토리나 받은 피해. 따라 하면 이만큼으로 친다 */
+  spent?: number
 }
 
 /** 연타 스킬의 남은 타격 */
@@ -149,6 +153,32 @@ export interface PendingStrike {
   at: number
   skill: string
   left: number
+  /** 따라 한 스킬이면 약해진 만큼 */
+  power: number
+}
+
+/** 앵무새가 곧 따라 할 스킬 */
+export interface Echo {
+  at: number
+  skill: string
+  power: number
+}
+
+/** 잠시 팀에 붙는 효과 */
+export interface Boost {
+  stat: 'crit' | 'speed'
+  value: number
+  until: number
+}
+
+/** 밟으면 터지는 도토리 */
+export interface Trap {
+  id: number
+  unit: UnitId
+  x: number
+  y: number
+  radius: number
+  damage: number
 }
 
 export interface CardOffer {
@@ -217,6 +247,19 @@ export interface Battle {
   kills: number
   /** 이번 판에만 붙는 공격력, 공격 속도 배수 */
   buffs: { attack: number; speed: number }
+  boosts: Boost[]
+  /** 몇 초에 걸쳐 채울 방어선. left는 남은 양 */
+  baths: { left: number; perSec: number }[]
+  /** 다람쥐가 모아 둔 도토리와 숨겨 둔 도토리 */
+  acorns: number
+  traps: Trap[]
+  /** 고슴도치가 웅크린 동안과, 때린 적이 되맞는 위력 */
+  thorns: { until: number; power: number }
+  /** 가시 폭발을 쓴 뒤로 방어선이 받은 피해 */
+  taken: number
+  echoes: Echo[]
+  /** 마지막에 나간 동료의 카드 스킬 */
+  lastCast: string | null
 }
 
 export type BattleEvent =
@@ -231,8 +274,10 @@ export type BattleEvent =
   /** 졸린 책이 펼쳐짐, 신발이 화를 냄 */
   | { type: 'foe-act'; enemyId: number; kind: EnemyKind; x: number; y: number; radius: number }
   | { type: 'blast'; x: number; y: number; radius: number }
+  /** 불씨가 터짐, 덫을 밟음 */
+  | { type: 'pop'; what: 'ember' | 'trap'; x: number; y: number; radius: number }
   | { type: 'wall-hit'; enemyId: number; damage: number; x: number; y: number }
-  | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[] }
+  | { type: 'skill'; skill: string; unit: UnitId; x: number; y: number; radius: number; targets: { x: number; y: number }[]; echo?: boolean }
   /** 특수 스킬이 작동했다 */
   | { type: 'special'; unit: CompanionId; x: number; y: number; radius: number }
   | { type: 'level-up'; level: number }

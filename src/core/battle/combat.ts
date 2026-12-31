@@ -4,7 +4,8 @@ import { elementMultiplier } from '../element'
 import type { Element, UnitId } from '../types'
 import { damageRate, hopAside, isAfloat } from './foes'
 import { grit } from './specials'
-import type { Battle, BattleEvent, Enemy, StatusKind, UnitState } from './types'
+import { kindle, popEmber } from './tricks'
+import type { Battle, BattleEvent, Boost, Enemy, StatusKind, UnitState } from './types'
 
 export interface Source {
   unit: UnitId
@@ -58,16 +59,17 @@ export function applyStatus(
   const control = e.role === 'normal' ? 1 : BOSS_CONTROL
   const { kind, value = 0 } = status
   if (kind === 'root' && isAfloat(e)) return
-  const burn = kind === 'burn'
-  const holdsBack = !burn && kind !== 'mark'
+  const hurts = kind === 'burn' || kind === 'ember'
+  const holdsBack = !hurts && kind !== 'mark'
   const next = {
     kind,
     until: b.time + status.duration * (holdsBack ? control : 1),
-    value: burn ? value * attackOf(b, unit) * scale : value,
+    value: hurts ? value * attackOf(b, unit) * scale : value,
     unit: unit.id,
     element: unit.element,
     nextTick: b.time + SKILL_TIMING.tickEvery,
   }
+  if (kind === 'ember') return kindle(b, e, next)
   const old = e.statuses.find((s) => s.kind === kind && s.unit === unit.id)
   if (old) Object.assign(old, next, { nextTick: old.nextTick })
   else e.statuses.push(next)
@@ -82,7 +84,13 @@ export function pushBack(e: Enemy, by: number): void {
 /** 이번 판에 붙은 것까지 더한 공격력 */
 export const attackOf = (b: Battle, unit: UnitState) => unit.attack * b.buffs.attack * grit(b)
 
-/** 끝난 상태를 지우고 지속 피해를 준다. */
+/** 잠시 붙은 효과 가운데 가장 큰 것 */
+export const boostOf = (b: Battle, stat: Boost['stat']) =>
+  b.boosts.reduce((max, x) => (x.stat === stat && x.until > b.time ? Math.max(max, x.value) : max), 0)
+
+export const critOf = (b: Battle, unit: UnitState) => unit.critChance + boostOf(b, 'crit')
+
+/** 끝난 상태를 지우고 지속 피해를 준다. 불씨는 끝날 때 터진다. */
 export function updateStatuses(b: Battle, events: BattleEvent[]): void {
   for (const e of b.enemies) {
     if (e.statuses.length === 0) continue
@@ -91,7 +99,9 @@ export function updateStatuses(b: Battle, events: BattleEvent[]): void {
       s.nextTick += SKILL_TIMING.tickEvery
       damageEnemy(b, e, s.value * SKILL_TIMING.tickEvery, { ...s, crit: false }, events)
     }
+    const ended = e.statuses.filter((s) => s.kind === 'ember' && s.until <= b.time)
     e.statuses = e.statuses.filter((s) => s.until > b.time)
+    for (const s of ended) popEmber(b, e, s, 1, events)
   }
 }
 

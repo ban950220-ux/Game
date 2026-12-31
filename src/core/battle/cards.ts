@@ -5,6 +5,7 @@ import { elementMultiplier } from '../element'
 import type { Element } from '../types'
 import { activeLinks } from './links'
 import { gainSkill } from './skills'
+import { mend } from './tricks'
 import type { Battle, BattleEvent, CardOffer, CardStyle } from './types'
 
 export const xpNeeded = (level: number) => CARD.xpBase * CARD.xpGrowth ** (level - 1)
@@ -14,7 +15,7 @@ const percent = (ratio: number) => `${Math.round(ratio * 100)}%`
 const FILLERS: { offer: CardOffer; apply(b: Battle): void }[] = [
   {
     offer: filler('repair', '방어선 수리', `방어선 체력을 ${percent(CARD.repair)} 채워요`, 'defense'),
-    apply: (b) => { b.wallHp = Math.min(b.wallMaxHp, b.wallHp + b.wallMaxHp * CARD.repair) },
+    apply: (b) => mend(b, b.wallMaxHp * CARD.repair),
   },
   {
     offer: filler('snack', '간식 타임', `이번 판 공격력이 ${percent(CARD.snackAttack)} 늘어요`, 'attack'),

@@ -3,7 +3,7 @@ import { GACHA } from '../../src/data/balance'
 import { PULLED_ITEMS } from '../../src/data/items'
 import { idleRate } from '../../src/core/economy'
 import { openWelcome, pullGacha, type Pull } from '../../src/core/gacha'
-import { COMPANION_IDS } from '../../src/core/types'
+import { metCompanions } from '../../src/core/friends'
 import { newCompanion, newGame, type GameState } from '../../src/core/state'
 
 const game = (over: Partial<GameState> = {}, seed = 1): GameState => ({ ...newGame(0, seed), gems: 1e9, ...over })
@@ -34,7 +34,9 @@ test('표시 확률과 실제가 1%p 이내로 같다', () => {
   expect(new Set(items.map((p) => p.type === 'item' && p.item.kind))).toEqual(new Set(PULLED_ITEMS))
   expect(PULLED_ITEMS).toHaveLength(10)
   const companions = pulls.filter((p) => p.type === 'companion')
-  for (const id of COMPANION_IDS) near(share((p) => p.type === 'companion' && p.id === id, companions), 1 / COMPANION_IDS.length)
+  const met = metCompanions(0)
+  for (const id of met) near(share((p) => p.type === 'companion' && p.id === id, companions), 1 / met.length)
+  expect(GACHA.rates).toEqual({ companion: 0.15, item: 0.35, shards: 0.35, gold: 0.15 })
 })
 
 test('50번째는 항상 골라둔 동료다', () => {

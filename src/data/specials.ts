@@ -21,4 +21,9 @@ export const SPECIALS: Record<CompanionId, SpecialDef> = {
   gorilla: { name: '근성', star3: '방어선이 절반 아래면 팀 공격력이 늘어요', star5: '두 배로 늘어요' },
   turtle: { name: '느려도 끝까지', star3: '웨이브마다 방어선에 작은 보호막이 생겨요', star5: '보호막이 두 배로 커져요' },
   vacuum: { name: '먼지통 비우기', star3: `적 ${SPECIAL.vacuum.every[0]}마리를 잡을 때마다 한 줄을 쓸어요`, star5: `${SPECIAL.vacuum.every[1]}마리마다 쓸어요` },
+  fox: { name: '잔불', star3: '불씨가 터지면 옆의 적에게 옮겨붙어요', star5: '둘에게 옮겨붙어요' },
+  parrot: { name: '신청곡', star3: '팀의 카드 스킬이 가끔 한 번 더 나가요', star5: '더 자주 한 번 더 나가요' },
+  hedgehog: { name: '까칠함', star3: '방어선을 때리는 적이 늘 조금 다쳐요', star5: '두 배로 다쳐요' },
+  squirrel: { name: '겨울 준비', star3: `웨이브마다 도토리를 ${SPECIAL.squirrel.acorns[0]}개 모아요`, star5: `${SPECIAL.squirrel.acorns[1]}개씩 모아요` },
+  duck: { name: '뽀송뽀송', star3: '방어선을 채우는 모든 효과가 커져요', star5: '더 크게 채워요' },
 }

@@ -4,6 +4,7 @@ import type { BuffKind } from '../data/missions'
 import type { Track } from '../data/milestones'
 import type { BattleInput, StagePlan, UnitStats } from './battle/types'
 import { buyIdle, idleAmount, stageReward, upgrade, upgradeAll, type IdleSpan, type UpgradeTarget } from './economy'
+import { joinFriends, metCompanions } from './friends'
 import { equip, equipBest, equipBonus, mergeAll } from './items'
 import {
   activeBuffs, addMission, checkMission, dayEnd, dayKey, removeMission, undoMission, type MissionDay,
@@ -32,7 +33,7 @@ export type Action =
   | { type: 'buy-idle' }
   | { type: 'star-up' | 'exchange-extra' | 'set-target'; id: CompanionId }
   | { type: 'equip'; uid: string }
-  | { type: 'merge-all' | 'equip-best' | 'walk-home' }
+  | { type: 'merge-all' | 'equip-best' | 'walk-home' | 'greeted' }
   | { type: 'check-mission' | 'undo-mission'; id: string; day: MissionDay; at: Moment }
   | { type: 'take-gift'; track: Track }
   | { type: 'add-mission'; name: string; rule: string; buff: BuffKind }
@@ -70,7 +71,7 @@ export function reduce(s: GameState, a: Action): GameState {
     case 'exchange-extra':
       return exchangeExtra(s, a.id)
     case 'set-target':
-      return { ...s, pity: { ...s.pity, target: a.id } }
+      return !metCompanions(s.bestStage).includes(a.id) ? s : { ...s, pity: { ...s.pity, target: a.id } }
     case 'equip':
       return equip(s, a.uid)
     case 'merge-all':
@@ -79,6 +80,8 @@ export function reduce(s: GameState, a: Action): GameState {
       return equipBest(s)
     case 'walk-home':
       return s.walk === 'leaving' ? { ...s, walk: 'done' } : s
+    case 'greeted':
+      return s.greet.length > 0 ? { ...s, greet: s.greet.slice(1) } : s
     case 'battle-end':
       return endBattle(s, a)
   }
@@ -102,11 +105,11 @@ function endBattle(s: GameState, { stage, wave, won }: Extract<Action, { type: '
   const { gold, shards, rng } = battleReward(s, stage, wave, won)
   const companions = { ...s.companions }
   for (const { id, amount } of shards) companions[id] = { ...companions[id]!, shards: companions[id]!.shards + amount }
-  const next = {
+  const next = joinFriends({
     ...s, gold: s.gold + gold, companions, rng,
     bestStage: won ? Math.max(s.bestStage, stage) : s.bestStage,
-    walk: won && s.walk === 'not-yet' && isLastBoss(stage) ? 'leaving' as const : s.walk,
-  }
+    walk: won && s.walk === 'not-yet' && isLastBoss(stage) ? 'leaving' : s.walk,
+  })
   return s.settings.autoContinue ? upgradeAll(equipBest(mergeAll(starUpAll(next)))) : next
 }
 

@@ -325,7 +325,7 @@ function readLink(raw: string | null): Link | null {
  * 진행을 견주는 값. 가만히 두어도 바뀌는 방치 골드와 시각, 자동 편성이 짠 팀, 기기마다 다를 수 있는 설정,
  * 한 번 보면 되는 장면은 빼고 본다. 뺀 것을 도로 넣거나 더 빼면 옛 버전이 남긴 값과 달라진다(carryOver).
  */
-export function progressMark({ gold: _, lastSeen: __, walk: ___, settings, team, ...rest }: GameState): string {
+export function progressMark({ gold: _, lastSeen: __, walk: ___, greet: ____, settings, team, ...rest }: GameState): string {
   const text = JSON.stringify(settings.autoTeam ? rest : { ...rest, team }, (_key, v: unknown) =>
     typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)
   // 53비트 해시(cyrb53). 우연히 같을 일이 없으면 되고, 숨기려는 값이 아니다

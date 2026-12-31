@@ -1,5 +1,5 @@
 import type { StatusKind } from '../core/battle/types'
-import type { Element, UnitId } from '../core/types'
+import type { CompanionId, Element, UnitId } from '../core/types'
 import { SKILL as N } from './balance'
 import { LINKS } from './links'
 
@@ -10,8 +10,8 @@ export type PassiveStat = 'extraShot' | 'pierce' | 'attackSpeed' | 'bossDamage' 
 export type Effect =
   | {
       type: 'damage'
-      /** single 가까운 하나, line 한 줄, area 모인 곳, all 전체, strongest 체력이 가장 많은 하나, multi 가까이 모인 여럿, front 방어선 앞 */
-      shape: 'single' | 'line' | 'area' | 'all' | 'strongest' | 'multi' | 'front'
+      /** single 가까운 하나, line 한 줄, area 모인 곳, all 전체, strongest 체력이 가장 많은 하나, multi 가까이 모인 여럿, front 방어선 앞, spread 부채꼴 */
+      shape: 'single' | 'line' | 'area' | 'all' | 'strongest' | 'multi' | 'front' | 'spread'
       power: number
       radius?: number
       count?: number
@@ -22,6 +22,18 @@ export type Effect =
       gather?: number
       /** 때리면서 방어선에 치는 보호막 */
       shield?: number
+      /** 연타 사이의 시간. 없으면 SKILL_TIMING.hitEvery */
+      every?: number
+      /** 부채꼴의 반쪽 각도 */
+      angle?: number
+      /** 때리면서 채우는 방어선의 비율. healPerHit는 맞힌 적마다 */
+      heal?: number
+      healPerHit?: number
+      /** 때리면서 모으는 도토리, 모아 둔 도토리마다 더 세지는 비율 */
+      stash?: number
+      perAcorn?: number
+      /** 방어선이 받은 피해만큼 세지고, 쓰면 비운다 */
+      soak?: { per: number; max: number }
     }
   | { type: 'zone'; power: number; radius: number; duration: number; slow?: number }
   | { type: 'shield'; ratio: number }
@@ -29,6 +41,19 @@ export type Effect =
   | { type: 'guard'; seconds: number }
   | { type: 'passive'; stat: PassiveStat; value: number }
   | { type: 'bulletElement' }
+  /** 남은 불씨를 바로 모두 터뜨린다 */
+  | { type: 'fan'; power: number }
+  /** 동료 스킬을 따라 한다. last 마지막에 나간 것, random 이 판에서 얻은 것 몇 개, all 팀의 모든 스킬 */
+  | { type: 'echo'; pick: 'last' | 'random' | 'all'; count: number; power: number }
+  /** 잠시 팀의 치명타 확률이 오른다 */
+  | { type: 'boost'; value: number; seconds: number }
+  /** 그동안 방어선을 때린 적이 되맞는다 */
+  | { type: 'thorns'; power: number; seconds: number }
+  /** 모은 도토리를 모두 쏟는다 */
+  | { type: 'acorns'; power: number; min: number }
+  | { type: 'traps'; power: number; radius: number; count: number; max: number }
+  /** 방어선을 seconds에 걸쳐(없으면 바로) 채운다. boost가 있으면 잠시 팀이 빨라진다 */
+  | { type: 'mend'; ratio: number; seconds?: number; boost?: { value: number; seconds: number } }
 
 export interface SkillBase {
   id: string
@@ -56,7 +81,21 @@ export const UNITS: Record<UnitId, { name: string; element: Element | null }> = 
   gorilla: { name: '고릴라 코치', element: 'fire' },
   turtle: { name: '거북이 러너', element: 'earth' },
   vacuum: { name: '로봇청소기', element: 'electric' },
+  fox: { name: '모닥불 여우', element: 'fire' },
+  parrot: { name: '라디오 앵무새', element: 'electric' },
+  hedgehog: { name: '선인장 고슴도치', element: 'earth' },
+  squirrel: { name: '도토리 다람쥐', element: 'wood' },
+  duck: { name: '목욕 오리', element: 'water' },
 }
+
+/** 이 스테이지를 깨면 만나는 동료. 나머지는 처음부터 뽑기에 나온다 */
+export const JOINS: { after: number; id: CompanionId }[] = [
+  { after: 30, id: 'fox' },
+  { after: 35, id: 'parrot' },
+  { after: 40, id: 'hedgehog' },
+  { after: 45, id: 'squirrel' },
+  { after: 50, id: 'duck' },
+]
 
 type Hit = Extract<Effect, { type: 'damage' }>
 type Numbers = { cooldown: number } & Omit<Hit, 'type' | 'shape' | 'status'>
@@ -76,7 +115,7 @@ const hit = (
   const { status, ...rest } = n
   return def(owner, level, name, desc, cooldown, {
     type: 'damage', shape, ...rest, ...(status && kind ? { status: { kind, ...status } } : {}),
-  }, n.push || n.gather || (kind && HOLDS_BACK.includes(kind)) ? 'defense' : 'attack')
+  }, n.push || n.gather || n.healPerHit || (kind && HOLDS_BACK.includes(kind)) ? 'defense' : 'attack')
 }
 
 const passive = (owner: UnitId, level: UnlockLevel, name: string, desc: string, stat: PassiveStat, value: number) =>
@@ -143,6 +182,33 @@ const LIST: SkillDef[] = [
   hit('vacuum', 10, '정전기 브러시', '가까운 적 셋을 기절시켜요', 'multi', N.vacuum10, 'stun'),
   hit('vacuum', 25, '꼼꼼 청소', '체력이 가장 많은 적을 여러 번 닦아요', 'strongest', N.vacuum25),
   hit('vacuum', 40, '최대 흡입', '모든 적을 한곳에 모아요', 'all', N.vacuum40),
+
+  hit('fox', 1, '불씨 붙이기', '적 셋에 불씨를 붙여요. 잠시 뒤 터져요', 'multi', N.fox1, 'ember'),
+  hit('fox', 10, '꼬리 불티', '방어선 앞의 적에게 불씨를 붙여요', 'front', N.fox10, 'ember'),
+  def('fox', 25, '부채질', '남은 불씨를 바로 모두 터뜨려요', N.fox25.cooldown, { type: 'fan', power: N.fox25.power }),
+  zone('fox', 40, '캠프파이어', '넓은 자리를 오래 태워요', N.fox40, 'attack'),
+
+  hit('parrot', 1, '찌릿 전파', '하나를 맞히고 옆의 둘로 번져요', 'multi', N.parrot1),
+  def('parrot', 10, '따라 하기', '마지막에 나간 동료 스킬을 따라 해요', N.parrot10.cooldown, { type: 'echo', pick: 'last', count: 1, power: N.parrot10.power }),
+  def('parrot', 25, '볼륨 올리기', '잠시 팀의 치명타가 자주 나와요', N.parrot25.cooldown, { type: 'boost', value: N.parrot25.value, seconds: N.parrot25.seconds }),
+  def('parrot', 40, '앙코르', `얻은 동료 스킬 ${N.parrot40.count}개를 이어서 따라 해요`, N.parrot40.cooldown, { type: 'echo', pick: 'random', count: N.parrot40.count, power: N.parrot40.power }),
+
+  hit('hedgehog', 1, '가시 쏘기', '가시를 부채꼴로 쏴요', 'spread', N.hedgehog1),
+  def('hedgehog', 10, '웅크리기', '잠시 방어선을 때린 적이 되맞아요', N.hedgehog10.cooldown, { type: 'thorns', power: N.hedgehog10.power, seconds: N.hedgehog10.seconds }, 'defense'),
+  hit('hedgehog', 25, '데굴데굴', '한 줄을 굴러갔다가 돌아와요', 'line', N.hedgehog25),
+  hit('hedgehog', 40, '가시 폭발', '방어선이 받은 피해만큼 모든 적에게 갚아요', 'all', N.hedgehog40),
+
+  hit('squirrel', 1, '도토리 던지기', '하나를 맞히고 도토리를 하나 모아요', 'single', N.squirrel1),
+  def('squirrel', 10, '도토리 와르르', '모은 도토리를 모두 쏟아요', N.squirrel10.cooldown, { type: 'acorns', power: N.squirrel10.power, min: N.squirrel10.min }),
+  def('squirrel', 25, '숨겨 둔 도토리', '밟으면 터지는 도토리를 숨겨요', N.squirrel25.cooldown, {
+    type: 'traps', power: N.squirrel25.power, radius: N.squirrel25.radius, count: N.squirrel25.count, max: N.squirrel25.max,
+  }),
+  hit('squirrel', 40, '참나무 쿵', '모은 도토리가 많을수록 세게 쿵 쳐요', 'area', N.squirrel40),
+
+  hit('duck', 1, '물총', '하나를 맞히고 방어선을 조금 채워요', 'single', N.duck1),
+  def('duck', 10, '거품 목욕', '몇 초에 걸쳐 방어선을 채워요', N.duck10.cooldown, { type: 'mend', ratio: N.duck10.ratio, seconds: N.duck10.seconds }, 'defense'),
+  hit('duck', 25, '물수제비', '적 넷에게 튕기고, 맞힐 때마다 방어선을 채워요', 'multi', N.duck25),
+  def('duck', 40, '온천', '방어선을 크게 채우고 잠시 팀이 빨라져요', N.duck40.cooldown, { type: 'mend', ratio: N.duck40.ratio, boost: N.duck40.boost }, 'defense'),
 ]
 
 /** 카드로 얻는 모든 스킬. 링크 스킬에는 해금 레벨이 없다 */

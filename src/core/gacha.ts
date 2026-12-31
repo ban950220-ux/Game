@@ -1,11 +1,12 @@
 import { GACHA, TEAM } from '../data/balance'
 import { PULLED_ITEMS, type Grade } from '../data/items'
 import { goldForHours } from './economy'
+import { metCompanions } from './friends'
 import { addItem } from './items'
 import { createRng, type Rng } from './rng'
 import { newCompanion, type GameState, type Item } from './state'
 import { ownedCompanions } from './team'
-import { COMPANION_IDS, type CompanionId } from './types'
+import type { CompanionId } from './types'
 
 export type Pull =
   | { type: 'companion'; id: CompanionId; isNew: boolean; guaranteed: boolean }
@@ -30,8 +31,9 @@ export function openWelcome(s: GameState): Result {
   if (s.welcomed) return { state: s, pulls: [] }
   const start = { ...s, welcomed: true }
   const first = pullTimes(start, GACHA.welcomeCount - 1)
-  const missing = COMPANION_IDS.filter((id) => !first.state.companions[id])
-  if (missing.length < COMPANION_IDS.length - ownedCompanions(s).length) {
+  const strangers = (of: GameState) => metCompanions(s.bestStage).filter((id) => !of.companions[id])
+  const missing = strangers(first.state)
+  if (missing.length < strangers(s).length || missing.length === 0) {
     const last = pullTimes(first.state, 1)
     return { state: last.state, pulls: [...first.pulls, ...last.pulls] }
   }
@@ -59,7 +61,7 @@ function pullOnce(s: GameState, rng: Rng): One {
   s = { ...s, pity: { ...s.pity, count } }
   switch (rng.weighted(Object.entries(GACHA.rates) as [keyof typeof GACHA.rates, number][])) {
     case 'companion':
-      return giveCompanion(s, rng.pick(COMPANION_IDS), false)
+      return giveCompanion(s, rng.pick(metCompanions(s.bestStage)), false)
     case 'item': {
       const grade = rng.weighted(GACHA.itemGrades.map((w, g) => [g as Grade, w] as const))
       const { state, item } = addItem(s, rng.pick(PULLED_ITEMS), grade)

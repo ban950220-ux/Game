@@ -2,12 +2,13 @@ import { COMBAT, FIELD, ITEM, LINK, MAIN_BOSS, MID_BOSS, SKILL_TIMING, WAVE } fr
 import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
-import { applyStatus, attackOf, damageEnemy, distance, inField, isDisabled, onScreen, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
+import { applyStatus, attackOf, boostOf, critOf, damageEnemy, distance, inField, isDisabled, onScreen, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
 import {
   actBosses, angerFactor, bossPace, enrageMate, hasteFactor, hasteSources, isAsleep, mendFoes, slide, splitOnDeath, stopLine, strikeWall, updateNaps,
 } from './foes'
 import { updateSkills, updateZones } from './skills'
-import { burstOnKill, cheerSpeed, emptyDustbin, healWall, holdWall, shellUp, slipFactor, wardFactor } from './specials'
+import { burstOnKill, cheerSpeed, emptyDustbin, healWall, holdWall, shellUp, slipFactor, wardFactor, winterStore } from './specials'
+import { popAll, updateBaths, updateTraps } from './tricks'
 import type { Battle, BattleEvent, BattleInput, Enemy, Shot, UnitState } from './types'
 import { updateWaves } from './waves'
 
@@ -52,6 +53,14 @@ export function createBattle(input: BattleInput): Battle {
     rerollsLeft: input.rerolls,
     kills: 0,
     buffs: { attack: 1, speed: 1 },
+    boosts: [],
+    baths: [],
+    acorns: 0,
+    traps: [],
+    thorns: { until: 0, power: 0 },
+    taken: 0,
+    echoes: [],
+    lastCast: null,
   }
 }
 
@@ -73,7 +82,10 @@ export function step(b: Battle): BattleEvent[] {
   const events: BattleEvent[] = []
   b.time += DT
   updateWaves(b, events)
-  if (events.some((e) => e.type === 'wave')) shellUp(b, events)
+  if (events.some((e) => e.type === 'wave')) {
+    shellUp(b, events)
+    winterStore(b, events)
+  }
   moveEnemies(b, events)
   mendFoes(b, events)
   actBosses(b, DT, events)
@@ -85,10 +97,12 @@ export function step(b: Battle): BattleEvent[] {
     return events
   }
   healWall(b, DT, events)
+  updateBaths(b, DT)
   updateStatuses(b, events)
   for (const unit of b.units) attackWith(b, unit, events)
   updateSkills(b, DT, events)
   updateZones(b, events)
+  updateTraps(b, events)
   moveShots(b, events)
   removeDead(b, events)
   if (b.wave === WAVE.count && b.queue.length === 0 && b.enemies.length === 0) {
@@ -135,7 +149,7 @@ function attackWith(b: Battle, unit: UnitState, events: BattleEvent[]): void {
     unit.cooldown = 0
     return
   }
-  const speed = unit.attacksPerSec * b.buffs.speed * (1 + passiveTotal(b, 'attackSpeed', unit.id) + cheerSpeed(b))
+  const speed = unit.attacksPerSec * b.buffs.speed * (1 + passiveTotal(b, 'attackSpeed', unit.id) + cheerSpeed(b) + boostOf(b, 'speed'))
   unit.cooldown += 1 / (speed * (gun === 'rapid' || gun === 'blast' ? ITEM[gun].speed : 1))
   const extra = passiveTotal(b, 'extraShot', unit.id)
   const pierce = passiveTotal(b, 'pierce', unit.id)
@@ -182,7 +196,7 @@ function fire(
     vx: Math.cos(angle) * COMBAT.shotSpeed,
     vy: Math.sin(angle) * COMBAT.shotSpeed,
     damage: attackOf(b, unit) * o.power,
-    crit: b.rng.next() < unit.critChance,
+    crit: b.rng.next() < critOf(b, unit),
     pierce: o.pierce,
     range: o.range,
     blast: o.blast ?? 0,
@@ -242,6 +256,7 @@ function removeDead(b: Battle, events: BattleEvent[]): void {
   b.kills += killed.length
   // 터져서 새로 쓰러진 적은 다음 칸에 정리한다
   for (const e of killed) {
+    popAll(b, e, 1, events)
     burstOnKill(b, e, events)
     splitOnDeath(b, e)
     enrageMate(b, e, events)

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { gainSkill } from '../../../src/core/battle/skills'
 import type { Battle, BattleEvent, Enemy } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
+import { FIELD, SKILL } from '../../../src/data/balance'
 import { SKILLS } from '../../../src/data/companions'
 import { emptyField, makeUnit, run } from '../../helpers'
 
@@ -225,13 +226,26 @@ test('적이 없으면 스킬을 아껴 둔다', () => {
   expect(run(b, 0.1).some((e) => e.type === 'skill')).toBe(true)
 })
 
-test('스킬 44개와 링크 10개가 모두 실제로 작동한다', () => {
+/** 이것이 없으면 쓰지 않고 기다리는 스킬들이 쓸 수 있게 갖춰 준다 */
+const ready: Record<string, (b: Battle) => void> = {
+  'fox-25': (b) => gainSkill(b, 'fox-1'),
+  'parrot-10': (b) => gainSkill(b, 'cat-1'),
+  'parrot-40': (b) => gainSkill(b, 'cat-1'),
+  'link-chorus': (b) => gainSkill(b, 'cat-1'),
+  'squirrel-10': (b) => { b.acorns = SKILL.squirrel10.min },
+  'duck-10': (b) => { b.wallHp = b.wallMaxHp / 2 },
+}
+
+test('스킬 64개와 링크 15개가 모두 실제로 작동한다', () => {
   const ids = Object.keys(SKILLS).filter((id) => id !== 'dog-bullet')
-  expect(ids).toHaveLength(54)
+  expect(ids).toHaveLength(79)
   for (const id of ids) {
     if (SKILLS[id]!.effect.type === 'passive') continue
-    const b = withSkill(id)
-    put(b, 200, 300)
+    const units = [...new Set([SKILLS[id]!.owner, 'cat' as const])]
+    const b = emptyField({ units: units.map((u) => makeUnit(u, { attacksPerSec: 0 })), wallHp: 1000 })
+    ready[id]?.(b)
+    gainSkill(b, id)
+    put(b, 200, FIELD.wallY - 30)
     expect(run(b, 0.2).some((e) => e.type === 'skill' && e.skill === id), id).toBe(true)
   }
 })

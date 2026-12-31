@@ -2,6 +2,7 @@ import { FIELD, LINK, SPECIAL } from '../../data/balance'
 import type { CompanionId } from '../types'
 import { attackOf, damageEnemy, distance, onScreen, passiveTotal, targetsByWall } from './combat'
 import { onLine } from './skills'
+import { mend, stash } from './tricks'
 import type { Battle, BattleEvent, Enemy, UnitState } from './types'
 
 const OPEN = 3
@@ -69,7 +70,7 @@ export function healWall(b: Battle, dt: number, events: BattleEvent[]): void {
   if (Math.floor(b.time / every) === Math.floor((b.time - dt) / every)) return
   const mole = holder(b, 'mole')
   if (!mole) return
-  b.wallHp = Math.min(b.wallMaxHp, b.wallHp + b.wallMaxHp * valueFor(mole, heal))
+  mend(b, b.wallMaxHp * valueFor(mole, heal))
   events.push({ type: 'special', unit: 'mole', x: mole.x, y: mole.y, radius: 0 })
 }
 
@@ -91,7 +92,42 @@ export function holdWall(b: Battle, events: BattleEvent[]): boolean {
   if (!cat || b.usedLife) return false
   b.usedLife = true
   b.safeUntil = b.time + SPECIAL.cat.safeFor
-  b.wallHp = Math.max(1, b.wallMaxHp * valueFor(cat, SPECIAL.cat.heal))
+  b.wallHp = 0
+  mend(b, b.wallMaxHp * valueFor(cat, SPECIAL.cat.heal))
+  b.wallHp = Math.max(1, b.wallHp)
   events.push({ type: 'special', unit: 'cat', x: cat.x, y: cat.y, radius: 0 })
   return true
+}
+
+/** 모닥불 여우 '잔불': 불씨가 터질 때 몇에게, 얼마나 세게, 어디까지 옮겨붙는지 */
+export function emberSpread(b: Battle): { count: number; share: number; reach: number } {
+  const fox = holder(b, 'fox')
+  const { spread, share, reach } = SPECIAL.fox
+  return { count: fox ? valueFor(fox, spread) : 0, share, reach }
+}
+
+/** 라디오 앵무새 '신청곡': 카드 스킬이 한 번 더 나갈 확률 */
+export function againChance(b: Battle): number {
+  const parrot = holder(b, 'parrot')
+  return parrot ? valueFor(parrot, SPECIAL.parrot.again) : 0
+}
+
+/** 선인장 고슴도치 '까칠함': 방어선을 때린 적이 늘 되맞는 위력 */
+export function prickly(b: Battle): number {
+  const hedgehog = holder(b, 'hedgehog')
+  return hedgehog ? valueFor(hedgehog, SPECIAL.hedgehog.power) : 0
+}
+
+/** 도토리 다람쥐 '겨울 준비': 웨이브가 시작할 때 도토리를 모은다 */
+export function winterStore(b: Battle, events: BattleEvent[]): void {
+  const squirrel = holder(b, 'squirrel')
+  if (!squirrel) return
+  stash(b, valueFor(squirrel, SPECIAL.squirrel.acorns))
+  events.push({ type: 'special', unit: 'squirrel', x: squirrel.x, y: squirrel.y, radius: 0 })
+}
+
+/** 목욕 오리 '뽀송뽀송': 방어선을 채우는 모든 효과의 배수 */
+export function healFactor(b: Battle): number {
+  const duck = holder(b, 'duck')
+  return duck ? 1 + valueFor(duck, SPECIAL.duck.more) : 1
 }

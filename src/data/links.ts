@@ -74,4 +74,38 @@ export const LINKS: LinkDef[] = [
     desc: '과열된 먼지통이 아주 크게 터져요', cooldown: N.overheat.cooldown,
     effect: { type: 'damage', shape: 'area', radius: N.overheat.radius, power: N.overheat.power },
   },
+  {
+    id: 'link-potato', pair: ['fox', 'mole'], owner: 'fox', name: '군고구마', tag: 'attack',
+    desc: '뜨거운 고구마가 솟아 맞은 자리마다 불씨를 남겨요', cooldown: N.potato.cooldown,
+    effect: {
+      type: 'damage', shape: 'multi', count: N.potato.count, power: N.potato.power,
+      status: { kind: 'ember', ...N.potato.status },
+    },
+  },
+  {
+    id: 'link-chorus', pair: ['parrot', 'sparrow'], owner: 'parrot', name: '새벽 합창', tag: 'attack',
+    desc: '팀이 얻은 카드 스킬을 한 번씩 불러요', cooldown: N.chorus.cooldown,
+    effect: { type: 'echo', pick: 'all', count: Infinity, power: N.chorus.power },
+  },
+  {
+    id: 'link-prickle', pair: ['hedgehog', 'cat'], owner: 'hedgehog', name: '건드리지 마', tag: 'defense',
+    desc: '방어선 앞에 가시 번개를 둘러 다가온 적을 기절시켜요', cooldown: N.prickle.cooldown,
+    effect: {
+      type: 'damage', shape: 'front', depth: N.prickle.depth, power: N.prickle.power,
+      status: { kind: 'stun', ...N.prickle.status },
+    },
+  },
+  {
+    id: 'link-bank', pair: ['squirrel', 'turtle'], owner: 'squirrel', name: '도토리 저금통', tag: 'attack',
+    desc: '도토리가 쏟아지고 방어선에 보호막이 생겨요', cooldown: N.bank.cooldown,
+    effect: {
+      type: 'damage', shape: 'area', radius: N.bank.radius, power: N.bank.power,
+      shield: N.bank.shield, stash: N.bank.stash,
+    },
+  },
+  {
+    id: 'link-mop', pair: ['duck', 'vacuum'], owner: 'duck', name: '물걸레 대청소', tag: 'defense',
+    desc: '모든 적을 닦아 밀어내고 방어선을 채워요', cooldown: N.mop.cooldown,
+    effect: { type: 'damage', shape: 'all', power: N.mop.power, push: N.mop.push, heal: N.mop.heal },
+  },
 ]

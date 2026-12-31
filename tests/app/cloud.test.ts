@@ -3,7 +3,7 @@ import { saves } from '../../hosting/saves'
 import { Cloud, CLOUD_KEY, progressMark } from '../../src/app/cloud'
 import { openStore, RESCUE_KEY, type SaveSlot } from '../../src/app/store'
 import { makeCode, readCode } from '../../src/core/code'
-import { newGame, type GameState } from '../../src/core/state'
+import { newCompanion, newGame, type GameState } from '../../src/core/state'
 import { CLOUD } from '../../src/data/balance'
 import { memoryDb } from '../hosting/memoryDb'
 
@@ -343,7 +343,7 @@ describe('새 버전이 항목을 더했을 때', () => {
   /** 2버전 앱이 하던 대로 서버와 맞춘 기기. 켜면 새 버전으로 열린다 */
   async function oldDevice(code: string, over: Partial<GameState> = {}) {
     const a = device()
-    const { version: _, walk: __, ...rest } = { ...newGame(now, 1), bestStage: 24, ...over }
+    const { version: _, walk: __, greet: ___, ...rest } = { ...newGame(now, 1), bestStage: 24, ...over }
     const save = { ...rest, version: 2 }
     a.data['guard-dog'] = JSON.stringify(save)
     a.data[CLOUD_KEY] = JSON.stringify({ code, rev: 1, savedAt: now, synced: progressMark(save as any), tried: [] })
@@ -392,6 +392,23 @@ describe('새 버전이 항목을 더했을 때', () => {
     await later.cloud.check()
     expect(later.cloud.conflict?.state.bestStage).toBe(26)
     expect(later.store.state.bestStage).toBe(25)
+  })
+
+  test('두 기기가 저마다 새 동료를 맞고 인사를 해도 기록이 갈라졌다고 하지 않는다', async () => {
+    const past = { bestStage: 60 }
+    const { save, open } = await oldDevice(CODE, past)
+    await oldServer(save, CODE)
+    const a = open()
+    expect(a.store.state.greet).toHaveLength(5)
+    a.play({ bestStage: 61 })
+    await a.cloud.push()
+    // 자동 편성이 다른 팀을 짜 두었으면 합류한 레벨도 다르다
+    const companions = { ...save.companions, chick: { ...newCompanion(), level: 9 } }
+    const b = (await oldDevice(CODE, { ...past, companions, team: ['chick'] })).open()
+    b.store.dispatch({ type: 'greeted' })
+    await b.cloud.check()
+    expect(b.cloud.conflict).toBeNull()
+    expect(b.store.state.bestStage).toBe(61)
   })
 
   test('산책 장면을 본 것은 따로 진행한 것으로 보지 않는다', async () => {

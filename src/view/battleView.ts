@@ -61,6 +61,7 @@ function layoutFor(height: number): Layout {
 
 const UNIT_SIZE: Record<UnitId, number> = {
   dog: 168, cat: 94, owl: 94, chick: 94, mole: 96, sparrow: 96, worm: 96, raccoon: 96, gorilla: 100, turtle: 98, vacuum: 98,
+  fox: 100, parrot: 98, hedgehog: 98, squirrel: 100, duck: 98,
 }
 type Fx =
   | { kind: 'number'; at: number; x: number; y: number; enemyId: number; damage: number; crit: boolean; multiplier: number; guarded: boolean; blocked: boolean }

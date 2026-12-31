@@ -1,7 +1,8 @@
-import { BOSS_CONTROL, CARD, FIELD, GATHER_RADIUS, SKILL_TIMING } from '../../data/balance'
+import { BOSS_CONTROL, CARD, FIELD, GATHER_RADIUS, SKILL_TIMING, THORNS_WAIT, WORTH_MENDING } from '../../data/balance'
 import { SKILLS, type Effect } from '../../data/companions'
-import { applyStatus, attackOf, damageEnemy, distance, onScreen, passiveTotal, pushBack, targetsByWall } from './combat'
-import { isAfloat, isAsleep } from './foes'
+import { applyStatus, attackOf, boostOf, critOf, damageEnemy, distance, onScreen, passiveTotal, pushBack, targetsByWall } from './combat'
+import { isAfloat, isAsleep, stopLine } from './foes'
+import { boost, castEcho, castFan, castMend, echoable, hasEmber, heard, hideTraps, mend, pourAcorns, stash } from './tricks'
 import type { Battle, BattleEvent, Enemy, SkillState, UnitState } from './types'
 
 type Damage = Extract<Effect, { type: 'damage' }>
@@ -21,22 +22,97 @@ export function updateSkills(b: Battle, dt: number, events: BattleEvent[]): void
     b.strikes = b.strikes.filter((s) => s.at > b.time)
     for (const s of due) {
       const skill = b.skills.find((k) => k.id === s.skill)
-      if (skill) strike(b, skill, s.left, events)
+      if (skill) strike(b, skill, s.left, s.power, false, events)
     }
   }
-  const haste = 1 + passiveTotal(b, 'haste')
+  const calls = b.echoes.filter((s) => s.at <= b.time)
+  if (calls.length > 0) {
+    b.echoes = b.echoes.filter((s) => s.at > b.time)
+    for (const s of calls) {
+      const skill = b.skills.find((k) => k.id === s.skill)
+      if (skill && !isAsleep(b, ownerOf(b, skill.owner)) && b.enemies.some(onScreen)) cast(b, skill, s.power, true, events)
+    }
+  }
+  const haste = 1 + passiveTotal(b, 'haste') + boostOf(b, 'speed')
   for (const skill of b.skills) {
     const { cooldown, effect } = SKILLS[skill.id]!
     if (effect.type === 'passive' || effect.type === 'bulletElement') continue
     if (isAsleep(b, ownerOf(b, skill.owner))) continue
     skill.cooldown = Math.max(0, skill.cooldown - dt * haste)
-    if (skill.cooldown > 0 || !b.enemies.some((e) => onScreen(e) && (effect.type !== 'damage' || !effect.depth || inFront(e, effect.depth)))) continue
+    if (skill.cooldown > 0 || !b.enemies.some(onScreen) || !isWorth(b, skill, effect)) continue
     skill.cooldown = cooldown
-    if (effect.type === 'damage') strike(b, skill, effect.hits ?? 1, events)
-    else if (effect.type === 'shield') castShield(b, skill, effect.ratio, events)
-    else if (effect.type === 'guard') castGuard(b, skill, effect.seconds, events)
-    else castZone(b, skill, effect, events)
+    cast(b, skill, 1, false, events)
+    heard(b, skill)
   }
+}
+
+/** 지금 쓰면 보람이 있는지. 아니면 때가 될 때까지 기다린다. */
+function isWorth(b: Battle, skill: SkillState, effect: Effect): boolean {
+  switch (effect.type) {
+    case 'damage': {
+      const { depth, shape, radius } = effect
+      if (depth) return b.enemies.some((e) => onScreen(e) && inFront(e, depth))
+      return shape !== 'spread' || distance(targetsByWall(b)[0]!, ownerOf(b, skill.owner)) <= radius!
+    }
+    case 'fan': return b.enemies.some((e) => onScreen(e) && hasEmber(e))
+    case 'echo': return echoable(b, effect.pick).length > 0
+    case 'thorns': return b.enemies.some((e) => onScreen(e) && e.y >= stopLine(e) - THORNS_WAIT)
+    case 'acorns': return b.acorns >= effect.min
+    case 'mend': return !!effect.boost || b.wallHp < b.wallMaxHp * WORTH_MENDING
+    default: return true
+  }
+}
+
+/** 스킬을 쓴다. power는 따라 할 때 약해지는 만큼이고, echo면 모은 것을 비우지 않는다. */
+function cast(b: Battle, skill: SkillState, power: number, echo: boolean, events: BattleEvent[]): void {
+  const { effect } = SKILLS[skill.id]!
+  const unit = ownerOf(b, skill.owner)
+  const scale = rankPower(skill.rank) * power
+  const show = (targets: { x: number; y: number }[] = [], radius = 0) =>
+    events.push({
+      type: 'skill', skill: skill.id, unit: unit.id, x: unit.x, y: unit.y, radius, targets: targets.map(({ x, y }) => ({ x, y })), echo,
+    })
+  switch (effect.type) {
+    case 'damage':
+      return strike(b, skill, effect.hits ?? 1, power, echo, events)
+    case 'zone':
+      return castZone(b, skill, effect, power, echo, events)
+    case 'shield':
+      raiseShield(b, effect.ratio * scale)
+      break
+    case 'guard':
+      b.safeUntil = Math.max(b.safeUntil, b.time + effect.seconds * scale)
+      break
+    case 'mend':
+      castMend(b, effect, scale)
+      break
+    case 'boost':
+      boost(b, 'crit', effect.value * scale, effect.seconds)
+      break
+    case 'thorns':
+      b.thorns = { until: b.time + effect.seconds, power: effect.power * scale }
+      break
+    case 'fan':
+      castFan(b, effect.power * scale, events)
+      break
+    case 'echo':
+      castEcho(b, effect, scale)
+      break
+    case 'traps':
+      show(hideTraps(b, unit, effect, scale), effect.radius)
+      return
+    case 'acorns': {
+      const count = echo ? (skill.spent ?? b.acorns) : b.acorns
+      if (count === 0) return
+      if (!echo) {
+        skill.spent = count
+        b.acorns = 0
+      }
+      show(pourAcorns(b, unit, count, effect.power * scale, events))
+      return
+    }
+  }
+  show()
 }
 
 export function updateZones(b: Battle, events: BattleEvent[]): void {
@@ -62,44 +138,48 @@ function ownerOf(b: Battle, id: UnitState['id']): UnitState {
 }
 
 /** 한 번 때리고, 연타가 남았으면 잠시 뒤에 이어서 때린다. */
-function strike(b: Battle, skill: SkillState, left: number, events: BattleEvent[]): void {
+function strike(b: Battle, skill: SkillState, left: number, power: number, echo: boolean, events: BattleEvent[]): void {
   const effect = SKILLS[skill.id]!.effect as Damage
   const unit = ownerOf(b, skill.owner)
   const targets = pickTargets(b, unit, effect)
   if (targets.length === 0) return
-  const scale = rankPower(skill.rank)
-  const amount = attackOf(b, unit) * effect.power * scale
+  const scale = rankPower(skill.rank) * power
+  const amount = attackOf(b, unit) * effect.power * scale * stored(b, skill, effect, echo)
   const center = effect.gather ? densest(targets, GATHER_RADIUS)[0]! : null
   const to = center && { x: center.x, y: center.y }
   events.push({
     type: 'skill', skill: skill.id, unit: unit.id, x: unit.x, y: unit.y, radius: effect.radius ?? 0,
-    targets: targets.map(({ x, y }) => ({ x, y })),
+    targets: targets.map(({ x, y }) => ({ x, y })), echo,
   })
   for (const e of targets) {
-    damageEnemy(b, e, amount, { unit: unit.id, element: unit.element, crit: b.rng.next() < unit.critChance }, events)
+    damageEnemy(b, e, amount, { unit: unit.id, element: unit.element, crit: b.rng.next() < critOf(b, unit) }, events)
     if (effect.status) applyStatus(b, e, effect.status, unit, scale)
     if (effect.push) pushBack(e, effect.push)
     if (to) pull(e, to, effect.gather!)
   }
   if (effect.shield) raiseShield(b, effect.shield * scale)
-  if (left > 1) b.strikes.push({ at: b.time + SKILL_TIMING.hitEvery, skill: skill.id, left: left - 1 })
+  if (effect.heal || effect.healPerHit) {
+    mend(b, b.wallMaxHp * ((effect.heal ?? 0) + (effect.healPerHit ?? 0) * targets.length) * scale)
+  }
+  if (effect.stash) stash(b, effect.stash)
+  if (left > 1) b.strikes.push({ at: b.time + (effect.every ?? SKILL_TIMING.hitEvery), skill: skill.id, left: left - 1, power })
 }
 
-function castShield(b: Battle, skill: SkillState, ratio: number, events: BattleEvent[]): void {
-  raiseShield(b, ratio * rankPower(skill.rank))
-  const { id, x, y } = ownerOf(b, skill.owner)
-  events.push({ type: 'skill', skill: skill.id, unit: id, x, y, radius: 0, targets: [] })
+/** 모아 둔 도토리나 방어선이 받은 피해만큼 세지는 배수. 받은 피해는 쓰면 비운다. */
+function stored(b: Battle, skill: SkillState, { perAcorn, soak }: Damage, echo: boolean): number {
+  if (perAcorn) return 1 + perAcorn * b.acorns
+  if (!soak) return 1
+  const taken = echo ? (skill.spent ?? b.taken) : b.taken
+  if (!echo) {
+    skill.spent = taken
+    b.taken = 0
+  }
+  return 1 + soak.per * Math.min(soak.max, taken / b.wallMaxHp)
 }
 
 /** 이미 더 큰 보호막이 있으면 그대로 둔다. */
 function raiseShield(b: Battle, ratio: number): void {
   b.shield = Math.max(b.shield, b.wallMaxHp * ratio)
-}
-
-function castGuard(b: Battle, skill: SkillState, seconds: number, events: BattleEvent[]): void {
-  b.safeUntil = Math.max(b.safeUntil, b.time + seconds * rankPower(skill.rank))
-  const { id, x, y } = ownerOf(b, skill.owner)
-  events.push({ type: 'skill', skill: skill.id, unit: id, x, y, radius: 0, targets: [] })
 }
 
 /** 모인 곳으로 끌어당긴다. 방어선 쪽으로는 당기지 않는다. */
@@ -110,15 +190,15 @@ function pull(e: Enemy, to: { x: number; y: number }, ratio: number): void {
   e.y = Math.min(e.y, e.y + (to.y - e.y) * rate)
 }
 
-function castZone(b: Battle, skill: SkillState, effect: Extract<Effect, { type: 'zone' }>, events: BattleEvent[]): void {
+function castZone(b: Battle, skill: SkillState, effect: Extract<Effect, { type: 'zone' }>, power: number, echo: boolean, events: BattleEvent[]): void {
   const unit = ownerOf(b, skill.owner)
   const { x, y } = densest(targetsByWall(b), effect.radius)[0]!
   b.zones.push({
     id: b.nextId++, skill: skill.id, unit: unit.id, x, y, radius: effect.radius,
-    dps: attackOf(b, unit) * effect.power * rankPower(skill.rank), slow: effect.slow ?? 0,
+    dps: attackOf(b, unit) * effect.power * rankPower(skill.rank) * power, slow: effect.slow ?? 0,
     until: b.time + effect.duration, nextTick: b.time,
   })
-  events.push({ type: 'skill', skill: skill.id, unit: unit.id, x: unit.x, y: unit.y, radius: effect.radius, targets: [{ x, y }] })
+  events.push({ type: 'skill', skill: skill.id, unit: unit.id, x: unit.x, y: unit.y, radius: effect.radius, targets: [{ x, y }], echo })
 }
 
 function pickTargets(b: Battle, unit: UnitState, effect: Damage): Enemy[] {
@@ -138,6 +218,8 @@ function pickTargets(b: Battle, unit: UnitState, effect: Damage): Enemy[] {
       return densest(all, effect.radius!)
     case 'line':
       return onLine(all, unit, first, effect.radius!)
+    case 'spread':
+      return inSpread(all, unit, first, effect.radius!, effect.angle!)
     case 'front':
       return all.filter((e) => inFront(e, effect.depth!))
   }
@@ -165,4 +247,10 @@ export function onLine(all: Enemy[], from: { x: number; y: number }, to: Enemy, 
     const dy = e.y - from.y
     return dx * ux + dy * uy >= 0 && Math.abs(dx * uy - dy * ux) <= halfWidth + e.radius
   })
+}
+
+/** from에서 to 쪽으로 펼친 부채꼴 안의 적. angle은 반쪽 각도 */
+function inSpread(all: Enemy[], from: { x: number; y: number }, to: Enemy, reach: number, angle: number): Enemy[] {
+  const aim = Math.atan2(to.y - from.y, to.x - from.x)
+  return all.filter((e) => distance(from, e) <= reach && Math.abs(Math.atan2(e.y - from.y, e.x - from.x) - aim) <= angle)
 }

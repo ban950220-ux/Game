@@ -19,7 +19,7 @@ const ROWS = {
   ],
 }
 const FIRST_SIX = ['chick', 'sparrow', 'cat', 'owl', 'worm', 'mole']
-const COMPANIONS = [...FIRST_SIX, 'raccoon', 'gorilla', 'turtle', 'vacuum']
+const COMPANIONS = [...FIRST_SIX, 'raccoon', 'gorilla', 'turtle', 'vacuum', 'fox', 'parrot', 'hedgehog', 'squirrel', 'duck']
 const GEAR = [
   'bone-pistol', 'snack-shotgun', 'squeaky-machinegun', 'tennis-bazooka', 'golden-bone-gun',
   'red-scarf', 'bell-collar', 'squeaky-ball', 'tug-rope', 'check-scarf',
@@ -30,7 +30,7 @@ const GROWN = [['10레벨 1성', { level: 10, star: 1, power: 0.8 }], ['40레벨
 const percent = (n) => `${Math.round(n * 100)}%`
 
 const [mode = 'places', seeds] = process.argv.slice(2)
-if (mode === 'team') await compareTeams(Number(seeds ?? 24))
+if (mode === 'team') await compareTeams(Number(seeds ?? 6))
 else if (mode === 'gear') await compareGear(Number(seeds ?? 60))
 else await compareRows(ROWS[mode], Number(seeds ?? 120))
 
