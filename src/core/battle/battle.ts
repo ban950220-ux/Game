@@ -3,6 +3,7 @@ import { ENEMIES } from '../../data/enemies'
 import { createRng } from '../rng'
 import { checkLevelUp } from './cards'
 import { applyStatus, damageEnemy, distance, inField, isDisabled, passiveTotal, speedFactor, targetsByWall, updateStatuses } from './combat'
+import { hasteFactor, hasteSources, splitOnDeath } from './foes'
 import { updateSkills, updateZones } from './skills'
 import { burstOnKill, cheerSpeed, healWall, holdWall, wardFactor } from './specials'
 import type { Battle, BattleEvent, BattleInput, Enemy, UnitState } from './types'
@@ -92,6 +93,7 @@ export function step(b: Battle): BattleEvent[] {
 }
 
 function moveEnemies(b: Battle, events: BattleEvent[]): void {
+  const ghosts = hasteSources(b)
   for (const e of b.enemies) {
     const def = ENEMIES[e.kind]
     e.age += DT
@@ -102,7 +104,7 @@ function moveEnemies(b: Battle, events: BattleEvent[]): void {
 
     if (isDisabled(e)) continue
     const stopY = def.stopY ?? FIELD.wallY
-    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * wardFactor(b, e) * DT)
+    e.y = Math.min(stopY, e.y + e.speed * speedFactor(e) * hasteFactor(ghosts, e) * wardFactor(b, e) * DT)
     if (e.y < stopY) continue
     e.attackIn -= DT
     if (e.attackIn > 0) continue
@@ -210,5 +212,9 @@ function removeDead(b: Battle, events: BattleEvent[]): void {
     return false
   })
   // 터져서 새로 쓰러진 적은 다음 칸에 정리한다
-  for (const e of dead) if (e.hp <= 0) burstOnKill(b, e, events)
+  for (const e of dead) {
+    if (e.hp > 0) continue
+    burstOnKill(b, e, events)
+    splitOnDeath(b, e)
+  }
 }

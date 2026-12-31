@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { parseSave, serialize } from '../../src/core/save'
 import { newGame } from '../../src/core/state'
@@ -68,4 +69,9 @@ test('끼운 총이 사라져도 다시 저장하고 불러올 수 있다', () =
 test('숫자가 망가진 상태는 저장하지 않는다', () => {
   expect(() => serialize({ ...fresh(), gold: NaN })).toThrow()
   expect(() => serialize({ ...fresh(), gold: Infinity })).toThrow()
+})
+
+test('1차에서 진행하던 기록은 버전만 바뀌고 그대로 이어진다', () => {
+  const raw = readFileSync('tests/fixtures/save-v1.json', 'utf8')
+  expect(load(raw)).toEqual({ ok: true, state: { ...JSON.parse(raw), version: 2 } })
 })

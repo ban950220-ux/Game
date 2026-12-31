@@ -1,5 +1,5 @@
 import type { BossId, EnemyKind } from '../core/battle/types'
-import { ENEMY } from './balance'
+import { ENEMY, GUARD } from './balance'
 
 export interface EnemyDef {
   name: string
@@ -16,6 +16,12 @@ export interface EnemyDef {
   growMax?: number
   /** 이 높이에서 멈춰 멀리서 공격하는 적 */
   stopY?: number
+  /** 쓰러질 때 남기는 접시의 수 */
+  split?: number
+  /** 남은 체력이 이 비율보다 많은 동안은 피해를 덜 받는다 */
+  guardUntil?: number
+  /** 곁에 있는 적을 빠르게 한다 */
+  haste?: { radius: number; value: number }
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -23,11 +29,27 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   dust: { name: '먼지 뭉치', ...ENEMY.dust },
   ramen: { name: '야식 괴물', ...ENEMY.ramen },
   bug: { name: '알림 벌레', ...ENEMY.bug },
+  dishes: { name: '설거지 탑', ...ENEMY.dishes },
+  plate: { name: '접시', ...ENEMY.plate },
+  delivery: { name: '배달 봉투', ...ENEMY.delivery },
+  potato: { name: '소파 감자', ...ENEMY.potato },
+  remote: { name: '리모컨 유령', ...ENEMY.remote },
 }
 
 export const BOSSES: Record<BossId, { name: string; desc: string }> = {
   'five-more-minutes': { name: '5분만 더', desc: '쓰러뜨려도 한 번 다시 일어나요' },
   'warm-blanket-king': { name: '뜨끈한 이불 대왕', desc: '먼지 뭉치를 계속 불러요' },
+  'do-it-later': { name: '이따 할게', desc: '아플 때마다 접시를 쏟아요' },
+  'night-rider': { name: '심야 배달 대왕', desc: '부릉거린 뒤 확 달려들어요' },
+  'one-more-episode': { name: '한 편만 더', desc: '되감기로 체력을 세 번까지 되찾아요' },
+  'cozy-sofa': { name: '푹신한 소파 대왕', desc: '쿠션을 세우면 절반만 아파해요' },
 }
 
-export const ENEMY_KINDS = Object.keys(ENEMIES) as EnemyKind[]
+/** 쿠션 때문에 체력보다 몇 배 더 때려야 하는지 */
+export function guardRate(kind: EnemyKind): number {
+  const until = ENEMIES[kind].guardUntil
+  return until === undefined ? 1 : until + (1 - until) / GUARD
+}
+
+/** 쿠션과 갈라지는 접시까지 다 잡는 데 드는 체력 배수. 한 웨이브의 양을 맞출 때 쓴다 */
+export const toughness = (kind: EnemyKind) => ENEMIES[kind].hp * guardRate(kind) + (ENEMIES[kind].split ?? 0) * ENEMIES.plate.hp

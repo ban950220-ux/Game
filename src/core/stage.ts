@@ -1,11 +1,22 @@
-import { BOSS_SHARDS, MAIN_BOSS } from '../data/balance'
+import { BOSS_SHARDS, MAIN_BOSS, PLACE_STAGES } from '../data/balance'
 import { ELEMENT_IDS } from '../data/elements'
-import { ENEMY_KINDS } from '../data/enemies'
+import { PLACE_IDS, PLACES, type PlaceId } from '../data/places'
 import type { BossId, StagePlan } from './battle/types'
 import { createRng, type Rng } from './rng'
 import type { Element } from './types'
 
-const BEDROOM_STAGES = 10
+/** 세 장소를 한 바퀴 도는 데 걸리는 스테이지 수 */
+const ROUND = PLACE_STAGES * PLACE_IDS.length
+
+/** 이 스테이지가 있는 곳. hard는 몇 번째 어려움인지(처음은 0), step은 그 장소에서 몇 번째인지(1부터) */
+export function placeAt(stage: number): { id: PlaceId; hard: number; step: number } {
+  const n = stage - 1
+  return {
+    id: PLACE_IDS[Math.floor(n / PLACE_STAGES) % PLACE_IDS.length]!,
+    hard: Math.floor(n / ROUND),
+    step: (n % PLACE_STAGES) + 1,
+  }
+}
 
 /** 이번 판에 나올 적. 일반 적의 속성은 도전할 때마다 바뀐다. */
 export function rollStage(stage: number, rng: Rng): StagePlan {
@@ -15,24 +26,23 @@ export function rollStage(stage: number, rng: Rng): StagePlan {
   return {
     stage,
     elements,
-    midBoss: { kind: rng.pick(ENEMY_KINDS), element: rng.pick(elements) },
+    midBoss: { kind: rng.pick(PLACES[placeAt(stage).id].enemies), element: rng.pick(elements) },
     mainBoss: boss.stage === stage ? { id: boss.id, element: boss.element } : null,
   }
 }
 
 /** 이번 스테이지부터 처음 만나는 메인 보스. 속성은 스테이지마다 고정이라 미리 보여줄 수 있다. */
 export function nextMainBoss(stage: number): { stage: number; id: BossId; element: Element } {
-  const order = Math.ceil(stage / MAIN_BOSS.every)
-  const at = order * MAIN_BOSS.every
-  const id = order % 2 === 1 ? 'five-more-minutes' : 'warm-blanket-king'
-  if (at <= BEDROOM_STAGES) return { stage: at, id, element: id === 'five-more-minutes' ? 'water' : 'fire' }
-  return { stage: at, id, element: createRng(at).pick(ELEMENT_IDS) }
+  const at = Math.ceil(stage / MAIN_BOSS.every) * MAIN_BOSS.every
+  const { id: place, hard, step } = placeAt(at)
+  const { id, element } = PLACES[place].bosses[step / MAIN_BOSS.every - 1]!
+  return { stage: at, id, element: hard === 0 ? element : createRng(at).pick(ELEMENT_IDS) }
 }
 
 export function stageName(stage: number): string {
-  if (stage <= BEDROOM_STAGES) return `침실 1-${stage}`
-  const n = stage - BEDROOM_STAGES - 1
-  return `침실 어려움 ${Math.floor(n / BEDROOM_STAGES) + 1}-${(n % BEDROOM_STAGES) + 1}`
+  const { id, hard, step } = placeAt(stage)
+  const { name } = PLACES[id]
+  return hard === 0 ? `${name} ${PLACE_IDS.indexOf(id) + 1}-${step}` : `${name} 어려움 ${hard}-${step}`
 }
 
 export const bossShards = (kind: 'mid' | 'main') => BOSS_SHARDS[kind]

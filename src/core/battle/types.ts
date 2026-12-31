@@ -1,8 +1,12 @@
 import type { CompanionId, Element, UnitId } from '../types'
 import type { Rng } from '../rng'
 
-export type EnemyKind = 'blanket' | 'dust' | 'ramen' | 'bug'
-export type BossId = 'five-more-minutes' | 'warm-blanket-king'
+/** plate는 설거지 탑이 갈라지거나 보스가 쏟을 때만 나온다 */
+export type EnemyKind = 'blanket' | 'dust' | 'ramen' | 'bug' | 'dishes' | 'plate' | 'delivery' | 'potato' | 'remote'
+export type BossId =
+  | 'five-more-minutes' | 'warm-blanket-king'
+  | 'do-it-later' | 'night-rider'
+  | 'one-more-episode' | 'cozy-sofa'
 export type EnemyRole = 'normal' | 'midBoss' | 'mainBoss'
 
 export interface StagePlan {

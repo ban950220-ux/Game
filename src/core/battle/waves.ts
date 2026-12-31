@@ -1,5 +1,7 @@
 import { COMBAT, ENEMY_DAMAGE, ENEMY_HP, FIELD, MAIN_BOSS, MID_BOSS, WAVE } from '../../data/balance'
-import { ENEMIES, ENEMY_KINDS } from '../../data/enemies'
+import { ENEMIES, guardRate, toughness } from '../../data/enemies'
+import { PLACES } from '../../data/places'
+import { placeAt } from '../stage'
 import type { Element } from '../types'
 import type { Battle, BattleEvent, BossId, Enemy, EnemyKind, EnemyRole, QueuedSpawn } from './types'
 
@@ -10,8 +12,9 @@ export function spawnEnemy(
   const def = ENEMIES[o.kind]
   const boss = o.role === 'midBoss' ? MID_BOSS : o.role === 'mainBoss' ? MAIN_BOSS : null
   const stage = b.plan.stage - 1
-  const hp =
-    ENEMY_HP.base * ENEMY_HP.perStage ** stage * (1 + ENEMY_HP.perWave * (b.wave - 1)) * (boss ?? def).hp
+  // 보스의 체력은 종류와 상관없이 같다. 쿠션이 막는 몫은 미리 뺀다
+  const rate = boss ? boss.hp / guardRate(o.kind) : def.hp
+  const hp = ENEMY_HP.base * ENEMY_HP.perStage ** stage * (1 + ENEMY_HP.perWave * (b.wave - 1)) * rate
   const enemy: Enemy = {
     id: b.nextId++,
     kind: o.kind,
@@ -72,6 +75,7 @@ export function updateWaves(b: Battle, events: BattleEvent[]): void {
 
 function planWave(b: Battle): QueuedSpawn[] {
   const { rng, plan, wave } = b
+  const { enemies, horde } = PLACES[placeAt(plan.stage).id]
   const isMidBoss = wave === WAVE.midBossWave
   const mainBoss = wave === WAVE.count ? plan.mainBoss : null
   const isLast = wave === WAVE.count && !mainBoss
@@ -83,13 +87,13 @@ function planWave(b: Battle): QueuedSpawn[] {
   const groups: EnemyKind[] = []
   const add = (kind: EnemyKind) => {
     groups.push(kind)
-    budget -= ENEMIES[kind].hp * ENEMIES[kind].pack
+    budget -= toughness(kind) * ENEMIES[kind].pack
   }
   if (isLast) {
     const rest = budget * (1 - WAVE.lastDustShare)
-    while (budget > rest) add('dust')
+    while (budget > rest) add(horde)
   }
-  while (budget > 0) add(rng.weighted(ENEMY_KINDS.map((k) => [k, ENEMIES[k].weight] as const)))
+  while (budget > 0) add(rng.weighted(enemies.map((k) => [k, ENEMIES[k].weight] as const)))
 
   const spawns: QueuedSpawn[] = groups.flatMap((kind, i) => {
     const def = ENEMIES[kind]
@@ -112,4 +116,4 @@ function planWave(b: Battle): QueuedSpawn[] {
   return spawns
 }
 
-const clampX = (x: number) => Math.min(FIELD.spawnRight, Math.max(FIELD.spawnLeft, x))
+export const clampX = (x: number) => Math.min(FIELD.spawnRight, Math.max(FIELD.spawnLeft, x))

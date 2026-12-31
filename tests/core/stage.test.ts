@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { createRng } from '../../src/core/rng'
-import { bossShards, nextMainBoss, rollStage, stageName } from '../../src/core/stage'
+import { bossShards, nextMainBoss, placeAt, rollStage, stageName } from '../../src/core/stage'
+import { PLACES } from '../../src/data/places'
 
 const rng = createRng(1)
 const rolls = (stage: number, n = 1000) => Array.from({ length: n }, () => rollStage(stage, rng))
@@ -36,18 +37,47 @@ test('다음 메인 보스를 미리 알 수 있고, 실제로 나오는 것과 
   }
 })
 
-test('어려움에서는 메인 보스의 속성이 단계마다 달라진다', () => {
-  const elements = Array.from({ length: 30 }, (_, i) => nextMainBoss(15 + i * 5).element)
-  expect(new Set(elements).size).toBe(5)
+test('장소는 10스테이지마다 바뀌고, 31부터 같은 순서로 어려움이 된다', () => {
+  expect(placeAt(1)).toEqual({ id: 'bedroom', hard: 0, step: 1 })
+  expect(placeAt(10)).toEqual({ id: 'bedroom', hard: 0, step: 10 })
+  expect(placeAt(11)).toEqual({ id: 'kitchen', hard: 0, step: 1 })
+  expect(placeAt(21)).toEqual({ id: 'living', hard: 0, step: 1 })
+  expect(placeAt(30)).toEqual({ id: 'living', hard: 0, step: 10 })
+  expect(placeAt(31)).toEqual({ id: 'bedroom', hard: 1, step: 1 })
+  expect(placeAt(60)).toEqual({ id: 'living', hard: 1, step: 10 })
+  expect(placeAt(61)).toEqual({ id: 'bedroom', hard: 2, step: 1 })
 })
 
-test('이름: 10까지는 침실, 그 뒤는 침실 어려움', () => {
+test('주방과 거실에는 정해진 보스가 정해진 속성으로 나온다', () => {
+  expect(nextMainBoss(11)).toEqual({ stage: 15, id: 'do-it-later', element: 'earth' })
+  expect(nextMainBoss(16)).toEqual({ stage: 20, id: 'night-rider', element: 'fire' })
+  expect(nextMainBoss(21)).toEqual({ stage: 25, id: 'one-more-episode', element: 'electric' })
+  expect(nextMainBoss(30)).toEqual({ stage: 30, id: 'cozy-sofa', element: 'wood' })
+})
+
+test('어려움에서는 그 장소의 보스가 나오고, 속성만 단계마다 달라진다', () => {
+  const bosses = Array.from({ length: 36 }, (_, i) => nextMainBoss(35 + i * 5))
+  const order = ['five-more-minutes', 'warm-blanket-king', 'do-it-later', 'night-rider', 'one-more-episode', 'cozy-sofa']
+  bosses.forEach((b, i) => expect(b.id).toBe(order[i % order.length]))
+  expect(new Set(bosses.map((b) => b.element)).size).toBe(5)
+})
+
+test('중간 보스는 그 장소에 나오는 적이다', () => {
+  for (const [stage, id] of [[3, 'bedroom'], [13, 'kitchen'], [23, 'living'], [43, 'kitchen']] as const) {
+    const kinds = new Set(rolls(stage, 500).map((p) => p.midBoss.kind))
+    expect([...kinds].sort()).toEqual([...PLACES[id].enemies].sort())
+  }
+})
+
+test('이름: 침실, 주방, 거실을 지나면 침실 어려움', () => {
   expect(stageName(1)).toBe('침실 1-1')
   expect(stageName(10)).toBe('침실 1-10')
-  expect(stageName(11)).toBe('침실 어려움 1-1')
-  expect(stageName(13)).toBe('침실 어려움 1-3')
-  expect(stageName(20)).toBe('침실 어려움 1-10')
-  expect(stageName(21)).toBe('침실 어려움 2-1')
+  expect(stageName(11)).toBe('주방 2-1')
+  expect(stageName(30)).toBe('거실 3-10')
+  expect(stageName(31)).toBe('침실 어려움 1-1')
+  expect(stageName(41)).toBe('주방 어려움 1-1')
+  expect(stageName(60)).toBe('거실 어려움 1-10')
+  expect(stageName(61)).toBe('침실 어려움 2-1')
 })
 
 test('보스 조각은 중간 보스 1개, 메인 보스 5개', () => {

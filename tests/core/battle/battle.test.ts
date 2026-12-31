@@ -4,6 +4,7 @@ import type { BattleInput } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
 import { ENEMY, ENEMY_HP } from '../../../src/data/balance'
 import { ENEMIES } from '../../../src/data/enemies'
+import { PLACES } from '../../../src/data/places'
 import { emptyField, HUGE, makeInput, makePlan, makeUnit, playToEnd, run } from '../../helpers'
 
 const spawns = (input: BattleInput) => playToEnd(input).events.filter((e) => e.type === 'spawn')
@@ -46,6 +47,17 @@ test('일반 적은 그 판의 속성으로만 나온다', () => {
   const plan = makePlan({ elements: ['fire', 'wood', 'earth'], midBoss: { kind: 'dust', element: 'wood' } })
   const seen = new Set(spawns(makeInput({ attack: HUGE, plan })).map((e) => e.element))
   expect(seen).toEqual(new Set(['fire', 'wood', 'earth']))
+})
+
+test('적은 그 스테이지의 장소에 사는 것만 나온다', () => {
+  for (const [stage, id] of [[4, 'bedroom'], [14, 'kitchen'], [24, 'living'], [34, 'bedroom'], [44, 'kitchen']] as const) {
+    const seen = new Set<string>()
+    for (let seed = 1; seed <= 12; seed++) {
+      const plan = makePlan({ stage, midBoss: { kind: PLACES[id].enemies[0]!, element: 'water' } })
+      for (const e of spawns(makeInput({ seed, attack: 1e12, plan }))) seen.add(e.kind)
+    }
+    expect([...seen].sort(), `${stage}스테이지`).toEqual([...PLACES[id].enemies].sort())
+  }
 })
 
 test('메인 보스가 없으면 10웨이브에 가장 많은 적이 몰려온다', () => {

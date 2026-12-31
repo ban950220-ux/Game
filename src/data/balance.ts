@@ -72,7 +72,20 @@ export const ENEMY = {
   dust: { hp: 0.6, speed: 26, damage: 0.5, radius: 14, pack: 4, xp: 1, weight: 3 },
   ramen: { hp: 1.6, speed: 18, damage: 1.5, radius: 20, pack: 1, xp: 3, weight: 2, growPerSec: 0.03, growMax: 2 },
   bug: { hp: 0.9, speed: 22, damage: 0.6, radius: 16, pack: 1, xp: 2, weight: 2, stopY: 160 },
+  /** split장의 접시로 갈라진다 */
+  dishes: { hp: 1.8, speed: 15, damage: 1.5, radius: 21, pack: 1, xp: 3, weight: 3, split: 2 },
+  plate: { hp: 0.5, speed: 24, damage: 0.5, radius: 13, pack: 1, xp: 1, weight: 0 },
+  delivery: { hp: 0.8, speed: 42, damage: 0.8, radius: 17, pack: 1, xp: 2, weight: 3 },
+  /** 남은 체력이 guardUntil보다 많은 동안 쿠션이 막는다 */
+  potato: { hp: 2.2, speed: 13, damage: 2, radius: 23, pack: 1, xp: 5, weight: 3, guardUntil: 0.5 },
+  /** radius 안의 다른 적이 value만큼 빨라진다 */
+  remote: { hp: 1.2, speed: 17, damage: 0.6, radius: 17, pack: 1, xp: 3, weight: 1.5, haste: { radius: 95, value: 0.35 } },
 }
+/** 쿠션이 막는 동안 받는 피해의 비율 */
+export const GUARD = 0.5
+
+/** 한 장소의 스테이지 수 */
+export const PLACE_STAGES = 10
 
 export const CARD = {
   xpBase: 6,

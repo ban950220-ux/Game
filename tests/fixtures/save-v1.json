@@ -1,0 +1,175 @@
+{
+ "version": 1,
+ "gold": 19882472.329891633,
+ "gems": 100,
+ "bestStage": 24,
+ "dog": {
+  "attack": 38,
+  "speed": 34,
+  "crit": 34,
+  "wall": 37
+ },
+ "companions": {
+  "cat": {
+   "level": 37,
+   "star": 3,
+   "copies": 0,
+   "shards": 5
+  },
+  "owl": {
+   "level": 37,
+   "star": 2,
+   "copies": 0,
+   "shards": 19
+  },
+  "sparrow": {
+   "level": 37,
+   "star": 3,
+   "copies": 0,
+   "shards": 4
+  },
+  "chick": {
+   "level": 37,
+   "star": 3,
+   "copies": 0,
+   "shards": 6
+  },
+  "mole": {
+   "level": 1,
+   "star": 2,
+   "copies": 0,
+   "shards": 14
+  }
+ },
+ "team": [
+  "owl",
+  "cat",
+  "sparrow",
+  "chick"
+ ],
+ "items": [
+  {
+   "uid": "i1",
+   "kind": "bone-pistol",
+   "grade": 0
+  },
+  {
+   "uid": "i2",
+   "kind": "red-scarf",
+   "grade": 0
+  },
+  {
+   "uid": "i3",
+   "kind": "check-scarf",
+   "grade": 0
+  },
+  {
+   "uid": "i5",
+   "kind": "squeaky-ball",
+   "grade": 1
+  },
+  {
+   "uid": "i6",
+   "kind": "old-doll",
+   "grade": 2
+  },
+  {
+   "uid": "i9",
+   "kind": "check-scarf",
+   "grade": 0
+  },
+  {
+   "uid": "i12",
+   "kind": "check-scarf",
+   "grade": 2
+  },
+  {
+   "uid": "i13",
+   "kind": "red-scarf",
+   "grade": 0
+  },
+  {
+   "uid": "i15",
+   "kind": "snack-shotgun",
+   "grade": 1
+  },
+  {
+   "uid": "i16",
+   "kind": "old-doll",
+   "grade": 1
+  },
+  {
+   "uid": "i17",
+   "kind": "bone-pistol",
+   "grade": 0
+  }
+ ],
+ "equipped": {
+  "gun": "i15",
+  "scarf": "i12",
+  "toy": "i6"
+ },
+ "nextId": 19,
+ "pity": {
+  "count": 9,
+  "target": "chick"
+ },
+ "missions": {
+  "custom": [
+   {
+    "id": "custom-18",
+    "name": "물 마시기",
+    "rule": "한 잔",
+    "buff": "reroll",
+    "custom": true
+   }
+  ],
+  "days": {
+   "1970-01-01": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-02": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-03": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-04": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-05": [
+    "walk",
+    "workout",
+    "read",
+    "clean"
+   ],
+   "1970-01-06": [
+    "custom-18"
+   ]
+  }
+ },
+ "welcomed": true,
+ "settings": {
+  "speed": 1,
+  "autoCard": true,
+  "cardStyle": "balanced",
+  "autoContinue": true,
+  "autoTeam": true,
+  "sound": true,
+  "keepAwake": true
+ },
+ "lastSeen": 505252433.3333333,
+ "rng": 1779711129
+}

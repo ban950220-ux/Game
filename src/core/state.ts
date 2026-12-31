@@ -38,7 +38,7 @@ export interface Settings {
 
 /** 저장되는 게임 기록 전부 */
 export interface GameState {
-  version: 1
+  version: 2
   gold: number
   gems: number
   /** 통과한 가장 높은 스테이지. 하나도 못 깼으면 0 */
@@ -64,7 +64,7 @@ export const newCompanion = (): CompanionState => ({ level: 1, star: 1, copies: 
 
 export function newGame(now: number, seed: number): GameState {
   return {
-    version: 1,
+    version: 2,
     gold: 0,
     gems: 0,
     bestStage: 0,

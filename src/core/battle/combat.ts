@@ -1,7 +1,8 @@
-import { BOSS_CONTROL, COMBAT, FIELD, SKILL_TIMING, SPECIAL } from '../../data/balance'
+import { BOSS_CONTROL, COMBAT, FIELD, GUARD, SKILL_TIMING, SPECIAL } from '../../data/balance'
 import { SKILLS, type PassiveStat } from '../../data/companions'
 import { elementMultiplier } from '../element'
 import type { Element, UnitId } from '../types'
+import { isGuarded } from './foes'
 import type { Battle, BattleEvent, Enemy, StatusKind, UnitState } from './types'
 
 export interface Source {
@@ -16,7 +17,8 @@ export function damageEnemy(b: Battle, e: Enemy, amount: number, by: Source, eve
   const boss = e.role === 'normal' ? 1 : 1 + passiveTotal(b, 'bossDamage')
   const frozen = isFrozen(e) ? 1 + passiveTotal(b, 'frozenDamage') : 1
   const marked = 1 + (e.statuses.find((s) => s.kind === 'mark')?.value ?? 0)
-  const damage = amount * multiplier * boss * frozen * marked * (by.crit ? COMBAT.critMultiplier : 1)
+  const guarded = isGuarded(e) ? GUARD : 1
+  const damage = amount * multiplier * boss * frozen * marked * guarded * (by.crit ? COMBAT.critMultiplier : 1)
   e.hp -= damage
   e.lastHitBy = by.unit
   events.push({ type: 'hit', enemyId: e.id, unit: by.unit, damage, crit: by.crit, multiplier, x: e.x, y: e.y })

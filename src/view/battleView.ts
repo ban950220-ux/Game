@@ -1,5 +1,5 @@
 import { speedFactor } from '../core/battle/combat'
-import type { Battle, BattleEvent, Enemy, Shot, UnitState } from '../core/battle/types'
+import type { Battle, BattleEvent, BossId, Enemy, EnemyKind, Shot, UnitState } from '../core/battle/types'
 import type { Element, UnitId } from '../core/types'
 import { SKILLS } from '../data/companions'
 import { FIELD } from '../data/balance'
@@ -54,8 +54,12 @@ function layoutFor(height: number): Layout {
 
 const UNIT_SIZE: Record<UnitId, number> = { dog: 168, cat: 94, owl: 94, chick: 94, mole: 96, sparrow: 96, worm: 96 }
 /** 적 반지름의 몇 배로 그릴지 */
-const ENEMY_SIZE = { blanket: 3.8, dust: 3.2, ramen: 4.2, bug: 4.7 }
-const BOSS_SIZE = { 'five-more-minutes': 3.1, 'warm-blanket-king': 3.6 }
+const ENEMY_SIZE: Record<EnemyKind, number> = {
+  blanket: 3.8, dust: 3.2, ramen: 4.2, bug: 4.7, dishes: 3.8, plate: 3.4, delivery: 4, potato: 3.8, remote: 4.4,
+}
+const BOSS_SIZE: Record<BossId, number> = {
+  'five-more-minutes': 3.1, 'warm-blanket-king': 3.6, 'do-it-later': 3.8, 'night-rider': 3.9, 'one-more-episode': 3.8, 'cozy-sofa': 3.8,
+}
 
 type Fx =
   | { kind: 'number'; at: number; x: number; y: number; enemyId: number; damage: number; crit: boolean; multiplier: number }
