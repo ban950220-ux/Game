@@ -4,7 +4,7 @@ import { activeLinks } from '../../../src/core/battle/links'
 import { gainSkill } from '../../../src/core/battle/skills'
 import type { Battle } from '../../../src/core/battle/types'
 import { spawnEnemy } from '../../../src/core/battle/waves'
-import type { UnitId } from '../../../src/core/types'
+import { COMPANION_IDS, type UnitId } from '../../../src/core/types'
 import { emptyField, HUGE, makeUnit, run, teamAt } from '../../helpers'
 
 const links = (levels: Partial<Record<UnitId, number>>) => activeLinks(teamAt(levels)).map((l) => l.id).sort()
@@ -47,8 +47,21 @@ describe('링크 조건', () => {
     expect(links({ vacuum: 14, chick: 40 })).toEqual([])
   })
 
-  test('나란히 이어진 4명은 링크가 3개다', () => {
-    expect(links({ chick: 15, sparrow: 15, cat: 15, owl: 15 })).toHaveLength(3)
+  test('여우, 앵무새, 고슴도치, 다람쥐, 오리는 저마다 옛 동료 하나와 이어진다', () => {
+    for (const [pair, id] of [
+      [{ fox: 15, mole: 15 }, 'link-potato'], [{ parrot: 15, sparrow: 15 }, 'link-chorus'], [{ hedgehog: 15, cat: 15 }, 'link-prickle'],
+      [{ squirrel: 15, turtle: 15 }, 'link-bank'], [{ duck: 15, vacuum: 15 }, 'link-mop'],
+    ] as const) expect(links(pair)).toEqual([id])
+    expect(links({ fox: 14, mole: 40 })).toEqual([])
+    expect(links({ fox: 40, parrot: 40, hedgehog: 40, squirrel: 40, duck: 40 })).toEqual([])
+  })
+
+  test('어떤 4명을 골라도 링크는 3개까지다', () => {
+    const counts = COMPANION_IDS.flatMap((a, i) => COMPANION_IDS.slice(i + 1).flatMap((c, j) =>
+      COMPANION_IDS.slice(i + j + 2).flatMap((d, k) => COMPANION_IDS.slice(i + j + k + 3).map((f) =>
+        activeLinks([a, c, d, f].map((id) => ({ id, level: 15 }))).length))))
+    expect(counts).toHaveLength(1365)
+    expect(Math.max(...counts)).toBe(3)
   })
 })
 

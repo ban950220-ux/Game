@@ -6,7 +6,7 @@ import type { SoundName } from './sound'
 export function battleSound(e: BattleEvent): SoundName | null {
   switch (e.type) {
     case 'shoot': return e.unit === 'dog' ? 'shot' : null
-    case 'kill': return 'pop'
+    case 'kill': case 'pop': return 'pop'
     case 'wall-hit': return 'hurt'
     case 'skill': case 'special': return 'skill'
     case 'level-up': return 'level'

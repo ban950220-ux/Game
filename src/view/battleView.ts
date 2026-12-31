@@ -1,9 +1,9 @@
-import { passiveTotal, speedFactor } from '../core/battle/combat'
+import { boostOf, passiveTotal, speedFactor } from '../core/battle/combat'
 import { bossPace, dashOf, hasteSources, isAsleep } from '../core/battle/foes'
 import type { Battle, BattleEvent, Enemy, Shot, UnitState } from '../core/battle/types'
 import { placeAt } from '../core/stage'
 import type { Element, UnitId } from '../core/types'
-import { SKILLS } from '../data/companions'
+import { SKILLS, type Effect } from '../data/companions'
 import { BOSS_ACT, FIELD, LINK } from '../data/balance'
 import { ELEMENTS } from '../data/elements'
 import { BOSSES, ENEMIES } from '../data/enemies'
@@ -11,6 +11,9 @@ import { SPECIALS } from '../data/specials'
 import { formatNumber } from '../ui/format'
 import { paintAnger, paintBolt, paintBubble, paintMud, paintPuddle, paintTide } from './effects'
 import { ELEMENT_ICONS } from './elementIcons'
+import {
+  paintCampfire, paintChain, paintEmber, paintGust, paintNeedles, paintOak, paintPlus, paintProp, paintSuds, paintThorns, PROP_SIZE, type Prop,
+} from './friendEffects'
 import { bossLine, foeSprite, lookOf, roomSprite } from './foeLook'
 import { dogLayers, PLUS, SPRITE_FOOT, type DogLook, type SpriteBank } from './sprites'
 
@@ -73,8 +76,22 @@ type Fx =
   | { kind: 'tide'; at: number; color: string; to: number }
   | { kind: 'message'; at: number; x: number; y: number }
   | { kind: 'bolt'; at: number; x: number; y: number; toX: number }
+  /** 부채꼴로 날아가는 가시 */
+  | { kind: 'needles'; at: number; x: number; y: number; angle: number; spread: number; reach: number }
+  /** 굴러갔다가 돌아오는 고슴도치 */
+  | { kind: 'roll'; at: number; x: number; y: number; toX: number; toY: number }
+  | { kind: 'chain'; at: number; points: { x: number; y: number }[]; color: string; hops: boolean }
+  /** 포물선으로 날아가는 도토리, 음표, 고구마 */
+  | { kind: 'toss'; at: number; prop: Prop; x: number; y: number; toX: number; toY: number; arc: number }
+  | { kind: 'oak'; at: number; x: number; y: number }
+  | { kind: 'gust'; at: number; x: number; y: number }
+  /** 방어선이 채워졌다는 표시 */
+  | { kind: 'plus'; at: number; big: boolean }
 
-const LIFE: Record<Fx['kind'], number> = { number: 0.7, burst: 0.3, ring: 0.4, beam: 0.22, tint: 0.35, tide: 0.45, message: 0.45, bolt: 0.35 }
+const LIFE: Record<Fx['kind'], number> = {
+  number: 0.7, burst: 0.3, ring: 0.4, beam: 0.22, tint: 0.35, tide: 0.45, message: 0.45, bolt: 0.35,
+  needles: 0.35, roll: 0.8, chain: 0.32, toss: 0.3, oak: 0.7, gust: 0.45, plus: 0.8,
+}
 /** 밀리거나 끌려간 적이 새 자리까지 미끄러지는 시간 */
 const GLIDE = 0.2
 
@@ -150,6 +167,11 @@ export class BattleView {
           if (e.radius > 0) this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color: '#7ddc8a', size: e.radius })
           else this.fx.push({ kind: 'burst', at: now, x: e.x, y: this.at.toY(e.y), color: '#e5484d', size: 34 })
           break
+        case 'pop': {
+          const color = e.what === 'ember' ? '#f0603a' : '#c98a55'
+          this.fx.push({ kind: 'ring', at: now, x: e.x, y: this.at.toY(e.y), color, size: e.radius })
+          break
+        }
         case 'skill':
           this.showSkill(b, e, now)
           break
@@ -201,26 +223,63 @@ export class BattleView {
     const skill = SKILLS[e.skill]!
     const element = b.units.find((u) => u.id === e.unit)?.element
     const color = element ? ELEMENTS[element].color : '#ffd84d'
-    this.callout.set(e.unit, { text: skill.name, at: now })
-    const { effect } = skill
-    if (effect.type !== 'damage') return
     const from = { x: e.x, y: this.at.foot - 60 }
-    const first = e.targets[0]!
-    if (effect.shape === 'area') {
-      this.fx.push({ kind: 'ring', at: now, x: first.x, y: this.at.toY(first.y), color, size: e.radius })
-    } else if (effect.shape === 'line') {
-      this.sweep(e.x, first, color, e.radius, now)
-    } else if (effect.shape === 'all') {
-      this.fx.push(effect.push ? { kind: 'tide', at: now, color, to: 40 } : { kind: 'tint', at: now, color })
-    } else if (effect.shape === 'front') {
-      this.fx.push({ kind: 'tide', at: now, color, to: FIELD.wallY - effect.depth! })
-    } else {
-      for (const t of e.targets) {
-        this.fx.push({ kind: 'beam', at: now, ...from, toX: t.x, toY: this.at.toY(t.y), color, size: 7 })
+    this.callout.set(e.unit, { text: skill.name, at: now })
+    const parrot = b.units.find((u) => u.id === 'parrot')
+    // 앵무새가 누구의 스킬을 따라 했는지 음표로 이어 준다
+    if (e.echo && parrot && e.unit !== 'parrot') this.toss('note', { ...from, x: parrot.x }, from, 30, now)
+    const { effect } = skill
+    const spots = e.targets.slice(0, 24).map((t) => ({ x: t.x, y: this.at.toY(t.y) }))
+    if (effect.type === 'fan') this.fx.push({ kind: 'gust', at: now, ...from })
+    else if (effect.type === 'mend') this.fx.push({ kind: 'plus', at: now, big: true })
+    else if (effect.type === 'traps') for (const to of spots) this.toss('acorn', from, to, 60, now)
+    else if (effect.type === 'acorns') spots.forEach((to, i) => this.toss('acorn', { x: to.x - 30, y: to.y - 170 }, to, 0, now + i * 0.04))
+    if (effect.type === 'damage') this.showHit(effect, e, from, spots, color, now)
+    for (const to of spots) this.fx.push({ kind: 'burst', at: now, ...to, color, size: 20 })
+  }
+
+  private toss(prop: Prop, from: { x: number; y: number }, to: { x: number; y: number }, arc: number, at: number): void {
+    this.fx.push({ kind: 'toss', at, prop, ...from, toX: to.x, toY: to.y, arc })
+  }
+
+  private showHit(
+    effect: Extract<Effect, { type: 'damage' }>, e: Extract<BattleEvent, { type: 'skill' }>,
+    from: { x: number; y: number }, spots: { x: number; y: number }[], color: string, now: number,
+  ): void {
+    const first = spots[0]!
+    if (effect.heal || effect.healPerHit) this.fx.push({ kind: 'plus', at: now, big: !!effect.heal })
+    if (effect.soak) this.fx.push({ kind: 'needles', at: now, ...from, angle: -Math.PI / 2, spread: 1.35, reach: this.at.height * 0.8 })
+    switch (effect.shape) {
+      case 'area':
+        this.fx.push({ kind: 'ring', at: now, ...first, color, size: e.radius })
+        if (effect.perAcorn) this.fx.push({ kind: 'oak', at: now, ...first })
+        if (effect.stash) spots.forEach((to, i) => this.toss('acorn', { x: to.x - 30, y: to.y - 170 }, to, 0, now + i * 0.04))
+        break
+      case 'line':
+        // 굴러갔다 돌아오는 동안의 두 번째 타격은 같은 그림에 이어진다
+        if (!effect.every) this.sweep(e.x, e.targets[0]!, color, e.radius, now)
+        else if (!this.fx.some((f) => f.kind === 'roll')) {
+          const reach = 330 / (Math.hypot(first.x - from.x, first.y - from.y) || 1)
+          this.fx.push({ kind: 'roll', at: now, ...from, toX: from.x + (first.x - from.x) * reach, toY: from.y + (first.y - from.y) * reach })
+        }
+        break
+      case 'all':
+        this.fx.push(effect.push ? { kind: 'tide', at: now, color, to: 40 } : { kind: 'tint', at: now, color })
+        break
+      case 'front':
+        this.fx.push({ kind: 'tide', at: now, color, to: FIELD.wallY - effect.depth! })
+        break
+      case 'spread': {
+        const angle = Math.atan2(first.y - from.y, first.x - from.x)
+        this.fx.push({ kind: 'needles', at: now, ...from, angle, spread: effect.angle!, reach: effect.radius! * this.at.tilt })
+        break
       }
-    }
-    for (const t of e.targets.slice(0, 24)) {
-      this.fx.push({ kind: 'burst', at: now, x: t.x, y: this.at.toY(t.y), color, size: 20 })
+      default:
+        if (e.skill === 'link-potato') for (const to of spots) this.toss('potato', { x: to.x, y: to.y + 40 }, to, 50, now)
+        else if (effect.stash) this.toss('acorn', from, first, 40, now)
+        else if (e.skill === 'parrot-1' || effect.healPerHit) {
+          this.fx.push({ kind: 'chain', at: now, points: [from, ...spots], color, hops: !!effect.healPerHit })
+        } else for (const to of spots) this.fx.push({ kind: 'beam', at: now, ...from, toX: to.x, toY: to.y, color, size: 7 })
     }
   }
 
@@ -244,6 +303,7 @@ export class BattleView {
     else this.tallRoom(ctx, roomSprite(place, true), scene)
     if (passiveTotal(b, 'mud') > 0) this.drawMud(ctx, scale)
     this.drawZones(ctx, b)
+    for (const t of b.traps) this.prop(ctx, 'acorn', t.x, this.at.toY(t.y), scale)
     this.drawHaste(ctx, b, scale, now)
     const tint = this.fx.findLast((f) => f.kind === 'tint')
     if (tint && !this.calm) {
@@ -252,14 +312,20 @@ export class BattleView {
       ctx.fillRect(0, 0, VIEW.width, scene.height)
       ctx.globalAlpha = 1
     }
-    for (const e of [...b.enemies].sort((p, q) => p.y - q.y)) this.drawEnemy(ctx, this.glide(e, now), scale, now)
+    for (const e of [...b.enemies].sort((p, q) => p.y - q.y)) this.drawEnemy(ctx, this.glide(e, now), scale, now, b.time)
     if (b.shield > 0) this.drawDome(ctx, now, '#d9a873', '#fff3d6', 0.45 + 0.35 * Math.min(1, b.shield / (b.wallMaxHp * 0.12)))
     if (b.time < b.safeUntil) this.drawDome(ctx, now, '#5f9c3c', '#e4ffc4', Math.min(1, (b.safeUntil - b.time) * 2), 13)
+    if (b.time < b.thorns.until) {
+      ctx.globalAlpha = Math.min(1, (b.thorns.until - b.time) * 3)
+      paintThorns(ctx, VIEW.width / 2, this.at.cushionTop - 30, 214, 70)
+      ctx.globalAlpha = 1
+    }
     for (const u of b.units) if (u.id !== 'dog') this.drawUnit(ctx, b, u, scene)
     const napping = b.status === 'lost'
     if (!napping) this.drawDog(ctx, b, scene)
     this.drawCushions(ctx, scene)
     if (napping) this.drawDog(ctx, b, scene)
+    if (b.baths.length > 0) paintSuds(ctx, VIEW.width, this.at.cushionTop, this.calm ? 0.4 : now)
     if (b.status === 'running' || b.status === 'choosing') for (const s of b.shots) drawShot(ctx, s, lead, this.at)
     for (const f of this.fx) this.drawFx(ctx, f, now, scale)
     this.drawCallouts(ctx, b, now)
@@ -322,7 +388,7 @@ export class BattleView {
     return { ...e, x: e.x + move.dx * rest * rest, y: e.y + move.dy * rest * rest }
   }
 
-  private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, scale: number, now: number): void {
+  private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, scale: number, now: number, time: number): void {
     const boss = e.role !== 'normal'
     const { size: rate, tall, gait, pace = 6 } = lookOf(e)
     // 4%씩 커진다. 그래야 미리 그려 둔 그림을 여러 적이 함께 쓴다
@@ -346,7 +412,7 @@ export class BattleView {
     const y = this.at.toY(e.y)
     const head = y - e.radius * tall * growth * this.at.enemyScale - hop
     const top = boss && head < HUD_BOTTOM ? y + e.radius + 38 : head
-    this.drawStatus(ctx, e, head, now)
+    this.drawStatus(ctx, e, head, scale, now, time)
     const width = boss ? 84 : Math.max(24, e.radius * 1.7)
     if (boss || e.hp < e.maxHp) {
       const h = boss ? 9 : 6
@@ -477,7 +543,7 @@ export class BattleView {
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
   }
 
-  private drawStatus(ctx: CanvasRenderingContext2D, e: Enemy, top: number, now: number): void {
+  private drawStatus(ctx: CanvasRenderingContext2D, e: Enemy, top: number, scale: number, now: number, time: number): void {
     const has = (kind: string) => e.statuses.some((s) => s.kind === kind)
     const y = this.at.toY(e.y)
     if (has('freeze')) {
@@ -528,6 +594,11 @@ export class BattleView {
         star(ctx, e.x + Math.cos(a) * e.radius, top + 8 + Math.sin(a) * 4, 5, '#ffd84d')
       }
     }
+    const ember = e.statuses.find((s) => s.kind === 'ember')
+    if (ember) {
+      const hot = ember.until - time < 0.5
+      this.stamp(ctx, `ember-${hot}`, e.x - e.radius * 0.8 - 13, y - 17, 30, 32, scale, (c) => paintEmber(c, hot))
+    }
     for (const s of e.statuses) {
       if (s.kind !== 'burn') continue
       const flicker = Math.sin(now * 14 + e.id) * 1.5
@@ -549,6 +620,8 @@ export class BattleView {
   }
 
   private drawUnit(ctx: CanvasRenderingContext2D, b: Battle, u: UnitState, { scale, now, look }: Scene): void {
+    // 굴러가는 동안에는 자리에 없다
+    if (u.id === 'hedgehog' && this.fx.some((f) => f.kind === 'roll')) return
     const kick = Math.max(0, 1 - (now - (this.shotAt.get(u.id) ?? -9)) / 0.16)
     const breathe = this.calm ? 1 : 1 + Math.sin(now * 3.2 + u.x) * 0.018
     const isDog = u.id === 'dog'
@@ -558,7 +631,37 @@ export class BattleView {
     this.standing(ctx, name, u.x, foot, UNIT_SIZE[u.id], scale, { squash: breathe - kick * 0.05, tilt: isDog ? -kick * 0.03 : 0 })
     if (isDog && kick > 0.35 && b.status !== 'won' && b.status !== 'lost') star(ctx, u.x + 66, foot - 82, 13, '#ffe45c')
     if (u.nap && b.status === 'running') this.drawNap(ctx, b, u, now)
+    if (b.boosts.length > 0 && b.status === 'running') this.drawBoost(ctx, b, u, scale, now)
+    if (u.id === 'squirrel' && b.acorns > 0) {
+      this.prop(ctx, 'acorn', u.x - 33, foot - 72, scale)
+      label(ctx, String(b.acorns), u.x - 20, foot - 60, 16, '#ffe9b8')
+    }
     if (u.element && b.status === 'running') this.drawElement(ctx, u.element, u.x - (isDog ? 52 : 28), this.at.cushionTop - 8, 9, scale)
+  }
+
+  /** 볼륨 올리기는 음표, 온천은 김이 오른다 */
+  private drawBoost(ctx: CanvasRenderingContext2D, b: Battle, u: UnitState, scale: number, now: number): void {
+    const rise = this.calm ? 0.4 : (now * 0.8 + u.x * 0.013) % 1
+    const y = this.at.foot - (u.id === 'dog' ? 110 : 66) - rise * 26
+    ctx.globalAlpha = 1 - rise * 0.8
+    if (boostOf(b, 'crit') > 0) this.prop(ctx, 'note', u.x + 24, y, scale)
+    if (boostOf(b, 'speed') > 0) {
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 4
+      for (const dx of [-26, -14]) {
+        ctx.beginPath()
+        ctx.moveTo(u.x + dx, y + 12)
+        ctx.quadraticCurveTo(u.x + dx + 8, y + 4, u.x + dx, y - 4)
+        ctx.quadraticCurveTo(u.x + dx - 8, y - 12, u.x + dx, y - 20)
+        ctx.stroke()
+      }
+    }
+    ctx.globalAlpha = 1
+  }
+
+  /** 작은 물건을 (x, y)에 그린다 */
+  private prop(ctx: CanvasRenderingContext2D, prop: Prop, x: number, y: number, scale: number): void {
+    this.stamp(ctx, prop, x - PROP_SIZE / 2, y - PROP_SIZE / 2, PROP_SIZE, PROP_SIZE, scale, (c) => paintProp(c, prop))
   }
 
   /** 하품이 보스에게서 동료에게 날아가고, 닿으면 잠든다. */
@@ -643,6 +746,11 @@ export class BattleView {
         ctx.globalAlpha = 1
         continue
       }
+      if (z.unit === 'fox') {
+        paintCampfire(ctx, z.x, y, z.radius, this.at.flat, this.calm ? 0 : Math.sin(b.time * 9))
+        ctx.globalAlpha = 1
+        continue
+      }
       ctx.fillStyle = 'rgba(93,181,92,.42)'
       ctx.strokeStyle = '#3f8f4a'
       ctx.lineWidth = 3
@@ -665,6 +773,8 @@ export class BattleView {
 
   private drawFx(ctx: CanvasRenderingContext2D, f: Fx, now: number, scale: number): void {
     const t = (now - f.at) / LIFE[f.kind]
+    // 잇달아 쏟아지는 것은 제 차례에 나타난다
+    if (t < 0) return
     ctx.globalAlpha = Math.max(0, Math.min(1, (1 - t) * 2))
     switch (f.kind) {
       case 'number':
@@ -713,6 +823,36 @@ export class BattleView {
         break
       case 'bolt':
         paintBolt(ctx, f.x, f.y, f.toX, this.at.toY(FIELD.wallY) + 14)
+        break
+      case 'needles':
+        paintNeedles(ctx, f.x, f.y, f.angle, f.spread, f.reach, Math.min(1, t * 1.6))
+        break
+      case 'roll': {
+        const far = 1 - Math.abs(1 - t * 2)
+        ctx.globalAlpha = 1
+        ctx.save()
+        ctx.translate(f.x + (f.toX - f.x) * far, f.y + (f.toY - f.y) * far)
+        ctx.rotate(this.calm ? 0 : t * 26)
+        this.bank.draw(ctx, 'hedgehog', -38, -36, 76, scale)
+        ctx.restore()
+        break
+      }
+      case 'chain':
+        paintChain(ctx, f.points, f.color, f.hops)
+        break
+      case 'toss':
+        this.prop(ctx, f.prop, f.x + (f.toX - f.x) * t, f.y + (f.toY - f.y) * t - Math.sin(t * Math.PI) * f.arc, scale)
+        break
+      case 'oak':
+        paintOak(ctx, f.x, f.y + 10, t)
+        break
+      case 'gust':
+        paintGust(ctx, f.x, f.y, t)
+        break
+      case 'plus':
+        for (const [i, x] of (f.big ? [60, 135, 285, 360] : [150, 270]).entries()) {
+          paintPlus(ctx, x, this.at.cushionTop - 20 - (i % 2) * 14 - (this.calm ? 0 : t * 34), f.big ? 9 : 6)
+        }
         break
       case 'message': {
         const y = f.y + (this.at.cushionTop - f.y) * t

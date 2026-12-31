@@ -2,14 +2,15 @@ import { UNITS } from '../../src/data/companions'
 import { everyone, expect, friend, open, readSave, strongDog, test } from './helpers'
 
 const four = ['raccoon', 'gorilla', 'turtle', 'vacuum'] as const
+const newest = ['fox', 'parrot', 'hedgehog', 'squirrel', 'duck'] as const
 
 for (const width of [360, 430]) {
-  test(`동료 10명이 폭 ${width} 화면에 잘리지 않고 들어간다`, async ({ page }) => {
+  test(`동료 15명이 폭 ${width} 화면에 잘리지 않고 들어간다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await open(page, { companions: everyone({ level: 40, star: 5 }), team: [...four] })
     await page.getByRole('button', { name: '팀', exact: true }).click()
     const members = page.locator('[data-testid^=member-]')
-    await expect(members).toHaveCount(10)
+    await expect(members).toHaveCount(15)
     const cut = await members.evaluateAll((all) => all.flatMap((m) =>
       [...m.querySelectorAll('b, .stars, .switch')].filter((e) => {
         const [a, b] = [e.getBoundingClientRect(), m.getBoundingClientRect()]
@@ -28,9 +29,42 @@ test('새 동료를 확정으로 받을 동료로 고른다', async ({ page }) =
   expect((await readSave(page)).pity.target).toBe('vacuum')
 })
 
-test('새 동료 4명이 한 판을 끝까지 하며 새 카드를 쓴다', async ({ page }) => {
+test('새 동료를 만나면 만난 순서대로 한 번씩 인사한다', async ({ page }) => {
+  await open(page, { bestStage: 40, team: ['cat', 'owl'], companions: { cat: friend({ level: 30 }), owl: friend({ level: 28 }) } }, { meet: true })
+  const dialog = page.getByRole('dialog')
+  for (const [name, mate, button] of [['모닥불 여우', '두더지', '다음 친구 만나기'], ['라디오 앵무새', '참새', '다음 친구 만나기'], ['선인장 고슴도치', '고양이', '반가워요']]) {
+    await expect(dialog).toContainText(name!)
+    await expect(dialog).toContainText('Lv.28')
+    await expect(dialog).toContainText(mate!)
+    await dialog.getByRole('button', { name: button }).click()
+  }
+  await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('button', { name: '바로 출전' })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  const save = await readSave(page)
+  expect(save.greet).toEqual([])
+  expect(save.companions.fox!.level).toBe(28)
+})
+
+test('아직 만나지 못한 동료는 그림자로 보이고 뽑기에는 나오지 않는다', async ({ page }) => {
+  await open(page, { bestStage: 35 })
+  await page.getByRole('button', { name: '팀', exact: true }).click()
+  await expect(page.getByTestId('member-fox')).toContainText('모닥불 여우')
+  await expect(page.getByTestId('member-hedgehog')).toHaveText('서재에서 만나요')
+  await expect(page.getByTestId('member-duck')).toHaveText('현관에서 만나요')
+  await page.getByRole('button', { name: '뽑기', exact: true }).click()
+  await page.getByRole('button', { name: '변경' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /라디오 앵무새/ })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /고슴도치|다람쥐|오리/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '확률' }).click()
+  await expect(page.getByRole('dialog')).toContainText('만난 동료 12명')
+})
+
+for (const team of [four, newest.slice(0, 4), ['duck', 'squirrel', 'vacuum', 'turtle'] as const]) test(`${team.map((id) => UNITS[id].name).join(', ')}가 한 판을 끝까지 하며 카드를 쓴다`, async ({ page }) => {
   await open(page, {
-    dog: strongDog, team: [...four], companions: Object.fromEntries(four.map((id) => [id, friend({ level: 40, star: 5 })])),
+    dog: strongDog, team: [...team], companions: Object.fromEntries(team.map((id) => [id, friend({ level: 40, star: 5 })])),
     bestStage: 3,
   }, { speed: 20, settings: { autoTeam: false } })
   const used = page.evaluate(() => new Promise<string[]>((resolve) => {

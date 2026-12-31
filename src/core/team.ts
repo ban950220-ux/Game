@@ -20,33 +20,34 @@ export function matchup(e: Element | null, plan: StagePlan): 'good' | 'bad' | 'e
 
 export const ownedCompanions = (s: GameState) => Object.keys(s.companions) as CompanionId[]
 
-/** 가능한 팀을 모두 견줘 가장 강한 팀을 고른다. */
+/**
+ * 가능한 팀을 모두 견줘 가장 강한 팀을 고른다. 15명이면 1365팀이라, 동료의 힘과 이어진 짝은 미리 한 번만 센다.
+ */
 export function bestTeam(s: GameState, plan: StagePlan): CompanionId[] {
-  let best: CompanionId[] = []
-  let bestScore = -1
-  for (const team of teamsOf(ownedCompanions(s), TEAM.size)) {
-    const score = teamScore(s, team, plan)
-    if (score > bestScore) [best, bestScore] = [team, score]
-  }
-  // 같은 얼굴이면 서 있던 자리를 그대로 둔다
-  return best.length === s.team.length && best.every((id) => s.team.includes(id)) ? s.team : best
-}
-
-function teamScore(s: GameState, team: CompanionId[], plan: StagePlan): number {
-  const links = activeLinks(team.map((id) => ({ id, level: s.companions[id]!.level }))).length
-  const power = team.reduce((sum, id) => {
+  const all = ownedCompanions(s)
+  const power = all.map((id) => {
     const { level, star } = s.companions[id]!
-    const perSecond = UNIT[id].attacksPerSec + TEAM.skillsPerSec
-    return sum + companionAttack(id, level, star) * perSecond * averageMultiplier(UNITS[id].element, plan)
-  }, 0)
-  return power * (1 + TEAM.perLink * links)
-}
-
-function teamsOf(all: CompanionId[], size: number): CompanionId[][] {
-  if (all.length <= size) return [all]
-  if (size === 0) return [[]]
-  const [first, ...rest] = all as [CompanionId, ...CompanionId[]]
-  return [...teamsOf(rest, size - 1).map((t) => [first, ...t]), ...teamsOf(rest, size)]
+    return companionAttack(id, level, star) * (UNIT[id].attacksPerSec + TEAM.skillsPerSec) * averageMultiplier(UNITS[id].element, plan)
+  })
+  const links = activeLinks(all.map((id) => ({ id, level: s.companions[id]!.level })))
+  const linked = all.map((a) => all.map((b) => links.some(({ pair }) => pair.includes(a) && pair.includes(b) && a !== b)))
+  const size = Math.min(TEAM.size, all.length)
+  let best: number[] = []
+  let bestScore = -1
+  const look = (team: number[], from: number, total: number, pairs: number) => {
+    if (team.length === size) {
+      const score = total * (1 + TEAM.perLink * pairs)
+      if (score > bestScore) [best, bestScore] = [team, score]
+      return
+    }
+    for (let i = from; i <= all.length - (size - team.length); i++) {
+      look([...team, i], i + 1, total + power[i]!, pairs + team.filter((j) => linked[i]![j]).length)
+    }
+  }
+  look([], 0, 0, 0)
+  const ids = best.map((i) => all[i]!)
+  // 같은 얼굴이면 서 있던 자리를 그대로 둔다
+  return ids.length === s.team.length && ids.every((id) => s.team.includes(id)) ? s.team : ids
 }
 
 /** 가진 동료만, 겹치지 않게, 정원까지만 남긴다. */

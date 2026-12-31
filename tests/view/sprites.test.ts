@@ -8,7 +8,12 @@ import { PLACE_IDS } from '../../src/data/places'
 import { foeSprite, roomSprite } from '../../src/view/foeLook'
 import { ITEMS, SLOTS, type ItemKind } from '../../src/data/items'
 import { dogLayers, spriteUrl } from '../../src/view/sprites'
+import { COMPANION_IDS } from '../../src/core/types'
 import { emptyField } from '../helpers'
+
+test('모든 동료는 저마다 그림이 있다', () => {
+  expect(new Set(COMPANION_IDS.map(spriteUrl)).size).toBe(15)
+})
 
 test('모든 적과 보스는 속성마다 그림이 있다', () => {
   for (const element of ELEMENT_IDS) {

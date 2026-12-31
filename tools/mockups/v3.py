@@ -2,95 +2,13 @@
 
 실행: python3 tools/mockups/v3.py <내보낼 html>. 그다음 node tools/mockups/v2.cjs로 사진을 찍는다.
 """
-import math
 import sys
 from pathlib import Path
 
 from v2 import CSS, HERE, foe, place, thing, unique
-from characters import mole, cat, turtle, sparrow, vacuum
-from draw import INK, dark, ell, lite, mix, rr
-from places import CREAM, bossking, calendar, dozy, entry, paper, rain, shoe, study, tome, umbrella
-
-
-def star(n, R, k, y=0, lo=0.0, hi=1.0):
-    """뾰족한 별 모양. lo~hi는 한 바퀴 중 뾰족한 부분"""
-    pts = []
-    for i in range(n * 2):
-        a = math.pi * i / n; t = i / (n * 2)
-        q = R if i % 2 == 0 and lo <= t <= hi else R * k
-        pts.append(f"{q * math.sin(a):.1f},{y - q * math.cos(a):.1f}")
-    return 'M' + ' L'.join(pts) + ' Z'
-
-
-def look(r, x, y, k=1.0):
-    for f in (1, -1): r.shape(ell(-x * f, y, 5.5 * k, 7 * k), INK, flat=True); r.shape(ell(-x * f + 2 * k, y - 3 * k, 2.2 * k, 2.6 * k), '#ffffff', flat=True)
-
-
-# 새 동료
-def fox(r):
-    O = '#f08a3c'; r.shadow(0, 74, 46, 9)
-    r.shape("M22,58 C66,68 84,26 62,-10 C58,2 52,4 50,-8 C40,8 48,30 20,36 Z", O); r.shape("M62,-10 C74,10 74,28 62,40 C58,28 50,26 50,10 C50,2 50,-2 50,-8 C52,4 58,2 62,-10 Z", '#ffd34d', flat=True)
-    r.shape(ell(0, 44, 30, 28), O); r.shape(ell(0, 50, 18, 20), CREAM, flat=True)
-    for f in (1, -1): r.push(fx=f); r.shape("M-46,-14 L-50,-66 L-10,-42 Z", O); r.shape("M-39,-24 L-42,-52 L-20,-39 Z", '#5b3340', flat=True); r.pop()
-    r.shape("M-52,-6 C-52,-46 52,-46 52,-6 C50,16 26,32 0,34 C-26,32 -50,16 -52,-6 Z", O)
-    for f in (1, -1): r.shape(f"M{-50 * f},0 C{-34 * f},-4 {-14 * f},4 0,14 L0,32 C{-24 * f},30 {-46 * f},16 {-50 * f},0 Z", CREAM, flat=True)
-    look(r, 20, -5, 1.1); r.shape(ell(0, 13, 6, 4.6), INK, flat=True); r.line("M-8,21 C-4,25 -1,24 0,20 C1,24 4,25 8,21", INK, 3)
-    for f in (1, -1): r.shape(ell(16 * f, 70, 10, 7), '#5b3340')
-    r.line("M-22,54 L-62,20", INK, 9); r.line("M-22,54 L-62,20", '#b5763c', 4); r.push(-62, 18, 1, -40); r.shape(rr(-11, -13, 22, 24, 7), '#fffaf0'); r.pop(); r.shape(ell(-24, 52, 9, 9), O)
-
-
-def parrot(r):
-    G = '#b9c0d0'; Y = '#ffdf5e'; r.shadow(0, 76, 40, 9)
-    r.shape("M-12,52 L-20,86 L0,78 L20,86 L12,52 Z", dark(G, .2))
-    r.shape(ell(0, 28, 35, 42), G)
-    for f in (1, -1): r.push(fx=f); r.shape("M-32,8 C-50,22 -48,52 -30,60 C-24,44 -24,24 -32,8 Z", '#fffaf0'); r.shape(ell(-11, 70, 10, 6), '#f0a08c'); r.pop()
-    for x, k, t in ((-6, .8, -26), (4, .84, 20), (0, 1, -4)): r.push(x, -46, k, t); r.shape("M-8,6 C-14,-18 -10,-38 2,-46 C12,-34 12,-14 8,6 Z", Y); r.pop()
-    r.shape(ell(0, -18, 38, 34), Y)
-    for f in (1, -1): r.shape(ell(-24 * f, -7, 9, 8), '#f28a4a', flat=True)
-    look(r, 16, -21); r.shape("M-10,-14 C-8,-22 8,-22 10,-14 C10,-4 4,4 0,6 C-4,4 -10,-4 -10,-14 Z", '#8a7f96', sw=4)
-    r.line("M-39,-20 C-40,-66 40,-66 39,-20", INK, 11); r.line("M-39,-20 C-40,-66 40,-66 39,-20", '#e5484d', 5)
-    for f in (1, -1): r.shape(rr(-47 if f > 0 else 33, -32, 14, 28, 6), '#e5484d')
-    r.shape(rr(-30, 26, 60, 36, 9), '#7a5ac8'); r.shape(ell(-13, 44, 11, 11), CREAM, sw=4); r.shape(ell(-13, 44, 4, 4), INK, flat=True); r.line("M6,37 L22,37 M6,44 L22,44", Y, 3.4); r.shape(ell(9, 53, 3.4, 3.4), Y, flat=True); r.shape(ell(19, 53, 3.4, 3.4), Y, flat=True)
-
-
-def hedgehog(r):
-    S = '#7d5b47'; F = '#f3d9b4'; r.shadow(0, 72, 54, 10)
-    r.shape(star(15, 74, .76, 6), S); r.shape(star(13, 52, .72, 0), lite(S, .22), flat=True)
-    r.shape(ell(0, 28, 44, 42), F)
-    for f in (1, -1): r.shape(ell(-31 * f, -6, 10, 10), F); r.shape(ell(-31 * f, -5, 5, 5), '#e8a98f', flat=True); r.shape(ell(-17 * f, 66, 11, 7), dark(F, .12)); r.shape(ell(-27 * f, 31, 7, 4.6), '#f39a8b', flat=True)
-    look(r, 16, 17); r.shape(ell(0, 28, 8, 6.4), INK, flat=True); r.line("M-8,40 C-4,45 4,45 8,40", INK, 3)
-    r.push(24, -46)
-    for i in range(6): a = math.pi * i / 3; r.shape(ell(11 * math.sin(a), -11 * math.cos(a), 8, 8), '#f77fb0', sw=3.5)
-    r.shape(ell(0, 0, 8, 8), '#ffd34d', sw=3.5); r.pop()
-
-
-def squirrel(r):
-    B = '#a8643c'; T = '#c98a55'; r.shadow(4, 74, 50, 9)
-    r.shape("M14,62 C70,70 90,14 66,-28 C52,-56 14,-56 14,-28 C14,-12 34,-12 36,-24 C50,-4 38,28 14,34 Z", T); r.line("M30,50 C62,44 66,4 50,-26", dark(T, .2), 4)
-    r.shape(ell(-8, 44, 28, 29), B); r.shape(ell(-10, 50, 17, 20), '#fbe6cc', flat=True)
-    for f in (1, -1): r.push(-8, 0, 1, 0, f); r.shape("M-32,-24 L-36,-60 L-8,-40 Z", B); r.pop()
-    r.shape(ell(-8, -8, 42, 36), B)
-    for f in (1, -1): r.shape(ell(-8 - 18 * f, 9, 18, 14), '#fbe6cc', flat=True)
-    r.push(-8, 0); look(r, 18, -12); r.shape(ell(0, 0, 6, 4.6), INK, flat=True); r.shape("M-5,9 L5,9 L4,18 L-4,18 Z", '#ffffff', sw=3); r.pop()
-    for f in (1, -1): r.shape(ell(-8 - 14 * f, 71, 11, 7), dark(B, .1))
-    r.shape("M-28,38 C-28,66 -8,72 -8,72 C-8,72 12,66 12,38 Z", '#d9a04c'); r.shape("M-32,40 C-32,20 16,20 16,40 Z", '#6f4a34'); r.line("M-8,24 L-6,16", INK, 5)
-    for f in (1, -1): r.shape(ell(-8 - 23 * f, 48, 8, 8), B)
-    r.shape("M-8,-42 C-26,-66 -44,-58 -46,-46 C-32,-38 -20,-38 -8,-42 Z", '#7cc96a', sw=4)
-
-
-def duck(r):
-    W = '#fffaf0'; r.shadow(0, 72, 58, 10)
-    for f in (1, -1): r.shape(ell(-18 * f, 68, 13, 7), '#ff9a3c')
-    r.shape(ell(0, 34, 42, 32), W)
-    r.shape("M-62,36 C-62,16 62,16 62,36 C62,64 -62,64 -62,36 Z", '#4fa3ee')
-    for x in (-42, 0, 42): r.shape(f"M{x - 9},{25 if x else 21} l18,0 l-2,{34 if x else 37} l-14,0 Z", W, flat=True)
-    r.line("M-62,36 C-62,16 62,16 62,36 C62,64 -62,64 -62,36 Z", INK, 5)
-    r.shape(ell(0, -18, 43, 41), W)
-    look(r, 22, -20, 1.15); r.shape("M-19,-6 C-16,-15 16,-15 19,-6 C22,8 -22,8 -19,-6 Z", '#ff9a3c'); r.line("M-17,-3 C-6,1 6,1 17,-3", INK, 3)
-    for f in (1, -1): r.shape(ell(-32 * f, -5, 6, 4.4), '#ffb5ac', flat=True)
-    r.shape("M-38,-40 C-38,-76 38,-76 38,-40 Z", '#8fd3f5'); r.shape(rr(-43, -46, 86, 13, 6), '#e8f8ff')
-    for x, y in ((-18, -54), (3, -61), (22, -53)): r.shape(ell(x, y, 4.4, 4.4), '#ffffff', flat=True)
-    for x, y, k in ((-58, -44, 9), (58, -56, 12), (66, -32, 6)): r.shape(ell(x, y, k, k), '#e8f8ff', sw=3.4); r.shape(ell(x - k * .3, y - k * .3, k * .25, k * .25), '#ffffff', flat=True)
+from characters import cat, duck, fox, hedgehog, mole, parrot, sparrow, squirrel, turtle, vacuum
+from draw import dark, ell, mix
+from places import bossking, calendar, dozy, entry, paper, rain, shoe, study, tome, umbrella
 
 
 # 방석. 가운데가 (0, 0)

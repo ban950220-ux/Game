@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { newCompanion, newGame, type CompanionState, type GameState, type Settings } from '../../src/core/state'
 import { COMPANION_IDS } from '../../src/core/types'
+import { JOINS } from '../../src/data/companions'
 
 export { expect, test } from '@playwright/test'
 
@@ -19,15 +20,21 @@ interface Options {
   fresh?: boolean
   /** 이어하기를 권하는 창도 띄운다 */
   offer?: boolean
+  /** 새 동료를 만나는 창도 띄운다. 아니면 이미 만나 인사한 것으로 한다 */
+  meet?: boolean
 }
 
 /** 원하는 기록에서 게임을 연다. 환영 택배는 이미 뜯은 것으로 한다. */
-export async function open(page: Page, over: Partial<GameState> = {}, { settings, speed = 1, seed = 1, fresh, offer }: Options = {}) {
+export async function open(page: Page, over: Partial<GameState> = {}, { settings, speed = 1, seed = 1, fresh, offer, meet }: Options = {}) {
   page.on('pageerror', (e) => { throw e })
   if (!offer) await page.addInitScript(() => localStorage.setItem('guard-dog-cloud-offered', '1'))
   if (!fresh) {
     const base = newGame(Date.now(), 1)
     const state = { ...base, welcomed: true, ...over, settings: { ...base.settings, ...settings } }
+    if (!meet) {
+      const known = JOINS.filter((j) => j.after <= state.bestStage).map((j) => [j.id, friend()])
+      state.companions = { ...Object.fromEntries(known), ...state.companions }
+    }
     await page.addInitScript(([key, raw]) => {
       if (!localStorage.getItem(key!)) localStorage.setItem(key!, raw!)
     }, [KEY, JSON.stringify(state)])

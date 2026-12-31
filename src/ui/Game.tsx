@@ -18,6 +18,7 @@ import { Dialog } from './Dialog'
 import { CloudGone, CloudOffer, CloudSave, Conflict, Join } from './dialogs/CloudSave'
 import { GiftBox } from './dialogs/GiftBox'
 import { IdleGold } from './dialogs/IdleGold'
+import { Greet } from './dialogs/Greet'
 import { ImportBackup } from './dialogs/ImportBackup'
 import { ConfirmRemove, MissionForm } from './dialogs/MissionForm'
 import { Odds } from './dialogs/Odds'
@@ -174,6 +175,8 @@ export function Game({ bank, store, cloud, notice }: Props) {
     </Dialog>
   ) : state.walk === 'leaving' ? (
     <Walk />
+  ) : state.greet.length > 0 ? (
+    <Greet key={state.greet[0]} />
   ) : cloud?.shouldOffer && session.phase !== 'battle' ? (
     <CloudOffer />
   ) : null

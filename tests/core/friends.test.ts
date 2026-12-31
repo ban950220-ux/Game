@@ -13,7 +13,7 @@ const team = { cat: { ...newCompanion(), level: 31 }, owl: { ...newCompanion(), 
 const win = (s: GameState, stage: number) => reduce(s, { type: 'battle-end', stage, wave: 10, won: true })
 
 test('30, 35, 40, 45, 50스테이지를 깨면 한 마리씩 만난다', () => {
-  expect(JOINS).toEqual([
+  expect(JOINS.map(({ after, id }) => ({ after, id }))).toEqual([
     { after: 30, id: 'fox' }, { after: 35, id: 'parrot' }, { after: 40, id: 'hedgehog' }, { after: 45, id: 'squirrel' }, { after: 50, id: 'duck' },
   ])
   expect([0, 29, 30, 34, 35, 49, 50, 200].map((n) => metCompanions(n).length)).toEqual([10, 10, 11, 11, 12, 14, 15, 15])

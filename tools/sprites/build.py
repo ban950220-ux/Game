@@ -26,6 +26,11 @@ UNITS = {
     'gorilla': (c.gorilla, 82, 180),
     'turtle': (c.turtle, 65, 170),
     'vacuum': (c.vacuum, 46, 175),
+    'fox': (c.fox, 78, 175),
+    'parrot': (c.parrot, 78, 185),
+    'hedgehog': (c.hedgehog, 74, 185),
+    'squirrel': (c.squirrel, 78, 180),
+    'duck': (c.duck, 75, 185),
 }
 # 가운데가 (0, 0)인 그림: (그리는 함수, 담을 폭)
 ITEMS = {

@@ -1,5 +1,6 @@
 import type { StatusKind } from '../core/battle/types'
 import type { CompanionId, Element, UnitId } from '../core/types'
+import type { PlaceId } from './places'
 import { SKILL as N } from './balance'
 import { LINKS } from './links'
 
@@ -88,13 +89,23 @@ export const UNITS: Record<UnitId, { name: string; element: Element | null }> = 
   duck: { name: '목욕 오리', element: 'water' },
 }
 
-/** 이 스테이지를 깨면 만나는 동료. 나머지는 처음부터 뽑기에 나온다 */
-export const JOINS: { after: number; id: CompanionId }[] = [
-  { after: 30, id: 'fox' },
-  { after: 35, id: 'parrot' },
-  { after: 40, id: 'hedgehog' },
-  { after: 45, id: 'squirrel' },
-  { after: 50, id: 'duck' },
+interface Join {
+  /** 이 스테이지를 깨면 만난다 */
+  after: number
+  id: CompanionId
+  /** 만나는 장소 */
+  place: PlaceId
+  /** 인사할 때 알려 주는 역할 */
+  role: string
+}
+
+/** 스테이지를 깨며 만나는 동료. 나머지는 처음부터 뽑기에 나온다 */
+export const JOINS: Join[] = [
+  { after: 30, id: 'fox', place: 'study', role: '적에게 불씨를 붙여 두고, 잠시 뒤 둘레까지 터뜨려요.' },
+  { after: 35, id: 'parrot', place: 'study', role: '다른 동료의 스킬을 듣고 따라 해요.' },
+  { after: 40, id: 'hedgehog', place: 'study', role: '방어선이 맞은 만큼 적에게 되돌려줘요.' },
+  { after: 45, id: 'squirrel', place: 'entry', role: '도토리를 모아 두었다가 한꺼번에 쏟아요.' },
+  { after: 50, id: 'duck', place: 'entry', role: '싸우는 동안 방어선을 채워 줘요.' },
 ]
 
 type Hit = Extract<Effect, { type: 'damage' }>

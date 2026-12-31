@@ -1,12 +1,14 @@
 import { useState } from 'preact/hooks'
 import { activeLinks } from '../../core/battle/links'
 import { goldForHours, upgradeCost } from '../../core/economy'
+import { metCompanions } from '../../core/friends'
 import { canStarUp, copiesNeeded, copiesReady } from '../../core/stars'
 import { matchup } from '../../core/team'
 import { COMPANION_IDS, type CompanionId } from '../../core/types'
 import { LINK, STAR, TEAM } from '../../data/balance'
-import { companionSkills, UNITS } from '../../data/companions'
+import { companionSkills, JOINS, UNITS } from '../../data/companions'
 import { LINKS } from '../../data/links'
+import { PLACES } from '../../data/places'
 import { SPECIALS } from '../../data/specials'
 import { spriteUrl } from '../../view/sprites'
 import { ElementIcon } from '../ElementIcon'
@@ -29,6 +31,7 @@ export function Team() {
 function Members({ onOpen }: { onOpen(id: CompanionId): void }) {
   const { state, session, refresh } = useGame()
   const { team } = state
+  const met = metCompanions(state.bestStage)
   const preparing = session.phase === 'prep'
   const links = LINKS.filter(({ pair }) => pair.every((id) => team.includes(id)))
   const active = activeLinks(team.map((id) => ({ id, level: state.companions[id]!.level })))
@@ -47,6 +50,14 @@ function Members({ onOpen }: { onOpen(id: CompanionId): void }) {
         {COMPANION_IDS.map((id) => {
           const c = state.companions[id]
           const { name, element } = UNITS[id]
+          const join = JOINS.find((j) => j.id === id)
+          if (!c && join && !met.includes(id)) {
+            return (
+              <div class="member away" key={id} data-testid={`member-${id}`}>
+                <img src={spriteUrl(id)} alt="" /><small>{PLACES[join.place].name}에서 만나요</small>
+              </div>
+            )
+          }
           if (!c) {
             return (
               <div class="member away" key={id} data-testid={`member-${id}`}>

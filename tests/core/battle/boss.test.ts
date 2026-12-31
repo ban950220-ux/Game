@@ -6,7 +6,7 @@ import { spawnEnemy } from '../../../src/core/battle/waves'
 import type { UnitId } from '../../../src/core/types'
 import { BOSS_ACT, FIELD, GUARD } from '../../../src/data/balance'
 import { BOSSES } from '../../../src/data/enemies'
-import { emptyField, makeInput, makePlan, makeUnit, playToEnd, run } from '../../helpers'
+import { emptyField, makeInput, makePlan, makeUnit, playToEnd, run, teamAt } from '../../helpers'
 
 const bossField = (id: BossId) => {
   const b = emptyField()
@@ -169,6 +169,20 @@ test('어떤 보스가 나와도 끝이 나고, 같은 시드면 똑같이 흘�
     const { battle, events } = play()
     expect(battle.status, id).toBe('won')
     expect(play().events, id).toEqual(events)
+  }
+})
+
+test('새 동료를 섞은 어떤 팀으로도 열 보스 판이 끝난다', () => {
+  const teams = [
+    ['parrot', 'sparrow', 'fox', 'mole'], ['parrot', 'squirrel', 'hedgehog', 'duck'], ['duck', 'vacuum', 'squirrel', 'turtle'], ['hedgehog', 'cat', 'fox', 'parrot'],
+  ] as const
+  for (const id of Object.keys(BOSSES) as BossId[]) {
+    for (const team of teams) {
+      const units = teamAt(Object.fromEntries(['dog', ...team].map((u) => [u, 40]))).map((u) => ({ ...u, attack: 30, star: 5 }))
+      const { battle, events } = playToEnd(makeInput({ plan: bossPlan(id), units, wallHp: 1e4 }))
+      expect(['won', 'lost'], `${id} ${team}`).toContain(battle.status)
+      expect(events.filter((e) => e.type === 'skill' && e.echo).length > 0).toBe((team as readonly string[]).includes('parrot'))
+    }
   }
 })
 
