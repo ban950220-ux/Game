@@ -1,11 +1,9 @@
-import { BOSS_CONTROL, CARD, FIELD, SKILL_TIMING } from '../../data/balance'
+import { BOSS_CONTROL, CARD, FIELD, GATHER_RADIUS, SKILL_TIMING } from '../../data/balance'
 import { SKILLS, type Effect } from '../../data/companions'
 import { applyStatus, attackOf, damageEnemy, distance, onScreen, passiveTotal, pushBack, targetsByWall } from './combat'
 import type { Battle, BattleEvent, Enemy, SkillState, UnitState } from './types'
 
 type Damage = Extract<Effect, { type: 'damage' }>
-/** 끌어모을 자리를 찾을 때 한 무리로 보는 거리 */
-const GATHER_RADIUS = 70
 
 /** 스킬을 새로 얻거나, 이미 있으면 한 단계 올린다. */
 export function gainSkill(b: Battle, id: string): void {

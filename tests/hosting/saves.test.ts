@@ -134,3 +134,25 @@ test('없는 주소와 방법은 거절하고, 데이터베이스가 멈추면 5
   expect(res.status).toBe(503)
   expect(await res.text()).not.toContain('한도 초과')
 })
+
+test('하루에 만들 수 있는 수를 넘긴 요청은 기록 전체를 훑지 않고 거절한다', async () => {
+  db.raw.prepare('INSERT INTO days (day, created) VALUES (?, ?)').run('2027-01-02', LIMITS.newPerDay)
+  const asked: string[] = []
+  const { prepare } = db
+  db.prepare = (sql) => { asked.push(sql); return prepare(sql) }
+  expect((await create()).status).toBe(429)
+  expect(asked.filter((sql) => /COUNT|DELETE/.test(sql))).toEqual([])
+})
+
+test('크기를 알리지 않은 큰 요청은 끝까지 받지 않고 거절한다', async () => {
+  let sent = 0
+  const endless = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (++sent > 1000) c.close()
+      else c.enqueue(new Uint8Array(16 * 1024))
+    },
+  })
+  const init: RequestInit & { duplex: 'half' } = { method: 'POST', body: endless, duplex: 'half', headers: { Authorization: `Bearer ${A}` } }
+  expect((await saves(new Request('https://game.example/api/saves', init), db, NOW)).status).toBe(413)
+  expect(sent).toBeLessThan(20)
+})

@@ -103,6 +103,10 @@ test('두 기기에서 따로 진행하면 나란히 보여 주고, 고른 기�
   await (await openCloud(page)).getByRole('button', { name: '두 기록 중 고르기' }).click()
   await page.getByRole('button', { name: '이 기기의 기록으로 하기' }).click()
   await expect.poll(() => onServer(server)?.bestStage).toBe(13)
+  await page.getByRole('button', { name: '설정' }).click()
+  await page.getByRole('button', { name: /이전 기록 되살리기/ }).click()
+  await expect(page.getByRole('dialog', { name: '이전 기록을 되살릴까요?' })).toContainText('주방 2-5 통과')
+  await page.getByRole('button', { name: '취소' }).click()
 
   // 이번에는 다른 기기에서 서버의 것을 고른다
   await play(other, 16)
@@ -162,7 +166,10 @@ test('서버에서 지우면 그 코드로 열리지 않고, 기기의 기록은
   // 같은 코드를 쓰던 다른 기기는 다음에 켤 때 알고, 하던 기록으로 계속한다
   await other.reload()
   await expect(other.getByTestId('prep')).toContainText('주방 2-3')
-  await expect((await openCloud(other)).getByRole('alert')).toContainText('서버에서 지워진 코드예요')
+  const gone = other.getByRole('dialog', { name: '서버의 기록이 지워졌어요' })
+  await expect(gone).toContainText('이 기기의 기록은 그대로예요')
+  await gone.getByRole('button', { name: '알겠어요' }).click()
+  await expect(other.getByRole('dialog')).toHaveCount(0)
 })
 
 test('5스테이지를 깨면 한 번만 권한다', async ({ page }) => {
@@ -184,6 +191,38 @@ test('기록이 깨지면 지난 기록을 되살릴 수 있다', async ({ page 
   await page.getByRole('button', { name: '지난 기록 되살리기' }).click()
   await reloaded(page, () => page.getByRole('dialog', { name: '이전 기록을 되살릴까요?' }).getByRole('button', { name: '바꾸기' }).click())
   await expect(page.getByTestId('prep')).toContainText('주방 2-3')
+})
+
+test('미룬 뒤에 다른 기기가 또 저장했으면, 고른 다음 다시 묻는다', async ({ page, browser, server }) => {
+  await open(page, { bestStage: 12 })
+  const code = await makeCode(page)
+  const other = await device(browser, server, {})
+  await join(other, code)
+  await play(other, 15)
+  await expect.poll(() => onServer(server)?.bestStage).toBe(15)
+  await play(page, 13)
+  const ask = page.getByRole('dialog', { name: '기록이 두 개예요' })
+  await ask.getByRole('button', { name: /나중에/ }).click()
+  await play(other, 16)
+  await expect.poll(() => onServer(server)?.bestStage).toBe(16)
+  await (await openCloud(page)).getByRole('button', { name: '두 기록 중 고르기' }).click()
+  await page.getByRole('button', { name: '이 기기의 기록으로 하기' }).click()
+  await expect(ask).toContainText('주방 2-6 통과')
+  expect(onServer(server)?.bestStage).toBe(16)
+})
+
+test('기록만 지워지고 코드는 남았으면, 새 게임으로 서버를 덮어쓰지 않고 묻는다', async ({ page, server }) => {
+  await open(page, { bestStage: 12 })
+  await makeCode(page)
+  await page.goto('/manifest.webmanifest')
+  await page.evaluate(() => localStorage.removeItem('guard-dog'))
+  // open이 기록을 다시 넣지 않도록 새 창에서 연다
+  const again = await page.context().newPage()
+  await again.goto('/?seed=1')
+  const ask = again.getByRole('dialog', { name: '기록이 두 개예요' })
+  await reloaded(again, () => ask.getByRole('button', { name: '다른 기기의 기록으로 하기' }).click())
+  await expect(again.getByTestId('prep')).toContainText('주방 2-3')
+  expect(onServer(server)?.bestStage).toBe(12)
 })
 
 test.describe('설치한 게임', () => {

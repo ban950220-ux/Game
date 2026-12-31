@@ -9,13 +9,15 @@ import { RecordLine } from '../RecordLine'
 const PROBLEMS: Record<CloudProblem, string> = {
   offline: '지금은 서버에 저장하지 못하고 있어요. 이 기기에는 저장되고 있고, 다시 이어지면 저절로 올려요.',
   limited: '오늘 서버에 저장할 수 있는 횟수를 다 썼어요. 이 기기에는 저장되고 있고, 내일 다시 올려요.',
+  'too-big': '기록이 너무 커서 서버에 저장하지 못했어요. 이 기기에는 저장되고 있어요. 같은 장비를 합치면 줄어들어요.',
   newer: '다른 기기에서 더 새로운 버전으로 저장했어요. 게임을 새로고침하면 이어서 저장돼요.',
-  gone: '서버에서 지워진 코드예요. 이 기기의 기록은 그대로예요.',
+  gone: '다른 기기에서 지웠거나 1년 넘게 저장하지 않아서 서버의 기록이 지워졌어요. 이 기기의 기록은 그대로예요.',
 }
 const NOT_MADE = {
   offline: '서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.',
   limited: '오늘 만들 수 있는 코드가 다 나갔어요. 내일 다시 해 주세요.',
   full: '서버에 남은 자리가 없어요. 지금은 백업 파일을 써 주세요.',
+  'too-big': PROBLEMS['too-big'],
 }
 const NOT_FOUND = {
   wrong: '코드는 숫자와 영어 글자 12자리예요. 빠진 글자가 없는지 봐 주세요.',
@@ -149,19 +151,32 @@ export function Conflict({ onLater }: { onLater(): void }) {
   const [failed, setFailed] = useState(false)
   const theirs = cloud!.conflict
   if (!theirs) return null
+  // 기다리지 않아도 된다. 고르지 않은 기록을 남겨 두었는지는 바로 알 수 있고, 서버에 올리는 것은 뒤에서 한다
   const keepMine = () => {
     cloud!.keepMine()
-    show(null)
+    if (cloud!.conflict) setFailed(true)
+    else show(null)
   }
   return (
     <Dialog title="기록이 두 개예요">
-      <p>다른 기기에서도 따로 진행했어요. 이어서 할 기록을 골라 주세요.</p>
+      <p>다른 기기에서도 따로 진행했어요. 이어서 할 기록을 골라 주세요. 고르지 않은 기록은 설정에서 되살릴 수 있어요.</p>
       <RecordLine name="이 기기의 기록" s={state} when="지금" />
       <button class="gold" onClick={keepMine}>이 기기의 기록으로 하기</button>
       <RecordLine name="다른 기기의 기록" s={theirs.state} when={`${ago(at.now - theirs.savedAt)} 저장`} />
       <button class="gold" onClick={() => { if (!cloud!.takeTheirs()) setFailed(true) }}>다른 기기의 기록으로 하기</button>
       {failed && <p class="problem" role="alert">바꾸지 못했어요. 기기의 저장 공간을 확인해 주세요.</p>}
       <button class="text center" onClick={onLater}>나중에 고르기. 그동안 서버에는 저장하지 않아요</button>
+    </Dialog>
+  )
+}
+
+/** 이어하던 서버의 기록이 없어졌다고 알린다. 모르고 지나가면 아직 지켜지고 있다고 믿게 된다 */
+export function CloudGone() {
+  const { cloud } = useGame()
+  return (
+    <Dialog title="서버의 기록이 지워졌어요">
+      <p>{PROBLEMS.gone} 이제 서버에는 저장되지 않아요. 설정의 '이어하기'에서 새 코드를 만들면 다시 저장돼요.</p>
+      <button class="main" onClick={() => cloud!.seen()}>알겠어요</button>
     </Dialog>
   )
 }

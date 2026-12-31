@@ -55,8 +55,7 @@ export class Store {
   /** 다른 기록으로 바꾼다. keep이면 지금 기록을 되살릴 수 있게 남긴다. 하나라도 저장하지 못하면 그대로 두고 false를 돌려준다. */
   restore(backup: GameState, keep = true): boolean {
     try {
-      if (!this.slot || this.checkOwner()) return false
-      if (keep) this.slot.setItem(RESCUE_KEY, serialize(this.state))
+      if (!this.slot || this.checkOwner() || (keep && !this.keepRescue(this.state))) return false
       this.slot.setItem(SAVE_KEY, serialize(backup))
     } catch {
       return false
@@ -65,6 +64,17 @@ export class Store {
     this.saveFailed = false
     this.notify()
     return true
+  }
+
+  /** 이 기록을 나중에 되살릴 수 있게 남긴다. 남기지 못하면 false */
+  keepRescue(state: GameState): boolean {
+    try {
+      if (!this.slot || this.checkOwner()) return false
+      this.slot.setItem(RESCUE_KEY, serialize(state))
+      return true
+    } catch {
+      return false
+    }
   }
 
   /** 되살릴 수 있는 기록. 없으면 null */
@@ -104,7 +114,8 @@ function keepCopy(slot: SaveSlot, key: string, raw: string | null): void {
 }
 
 export type Opened =
-  | { store: Store; notice: 'broken' | 'no-storage' | null }
+  /** isNew는 저장된 기록이 없어 처음부터 시작했는지 */
+  | { store: Store; notice: 'broken' | 'no-storage' | null; isNew: boolean }
   | { store: null; notice: 'newer-version' }
 
 export function openStore(slot: SaveSlot, { now, seed, id }: { now: number; seed: number; id: string }): Opened {
@@ -118,9 +129,9 @@ export function openStore(slot: SaveSlot, { now, seed, id }: { now: number; seed
     if (loaded?.ok) keepCopy(slot, LAST_GOOD_KEY, raw)
     else if (loaded) keepCopy(slot, RESCUE_KEY, slot.getItem(LAST_GOOD_KEY))
     slot.setItem(OWNER_KEY, id)
-    if (loaded?.ok) return { store: new Store(loaded.state, slot, id), notice: null }
-    return { store: new Store(fresh, slot, id), notice: loaded ? 'broken' : null }
+    if (loaded?.ok) return { store: new Store(loaded.state, slot, id), notice: null, isNew: false }
+    return { store: new Store(fresh, slot, id), notice: loaded ? 'broken' : null, isNew: true }
   } catch {
-    return { store: new Store(fresh, null, id), notice: 'no-storage' }
+    return { store: new Store(fresh, null, id), notice: 'no-storage', isNew: true }
   }
 }

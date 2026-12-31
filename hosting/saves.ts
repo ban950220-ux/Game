@@ -65,10 +65,13 @@ async function create(request: Request, db: Db, now: number, id: string): Promis
   if (typeof body === 'number') return answer(body)
   const row = await find(db, id)
   if (row) return record(409, row)
+  const day = dayOf(now)
+  // 거절할 요청이 아래에서 기록 전체를 훑어 하루 읽기 한도를 쓰지 않게 먼저 본다
+  const today = await db.prepare('SELECT created FROM days WHERE day = ?').bind(day).first<{ created: number }>()
+  if (today && today.created >= LIMITS.newPerDay) return answer(429)
   await db.prepare('DELETE FROM saves WHERE saved_at < ?').bind(now - LIMITS.keepMs).run()
   const { n } = (await db.prepare('SELECT COUNT(*) AS n FROM saves').first<{ n: number }>())!
   if (n >= LIMITS.records) return answer(507)
-  const day = dayOf(now)
   await db.prepare('DELETE FROM days WHERE day <> ?').bind(day).run()
   const counted = await db.prepare(
     'INSERT INTO days (day, created) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET created = created + 1 WHERE created < ? RETURNING created',
@@ -100,10 +103,21 @@ const find = (db: Db, id: string) => db.prepare('SELECT rev, body, saved_at FROM
 /** 게임 기록이면 그 글을, 아니면 거절할 때 쓸 번호를 준다 */
 async function readBody(request: Request): Promise<string | 400 | 413> {
   if (Number(request.headers.get('Content-Length')) > LIMITS.bytes) return 413
-  const bytes = await request.arrayBuffer()
-  if (bytes.byteLength > LIMITS.bytes) return 413
+  if (!request.body) return 400
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const reader = request.body.getReader()
+  let text = ''
+  let size = 0
   try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      size += part.value.length
+      if (size > LIMITS.bytes) {
+        await reader.cancel()
+        return 413
+      }
+      text += decoder.decode(part.value, { stream: true })
+    }
+    text += decoder.decode()
     return typeof JSON.parse(text).version === 'number' ? text : 400
   } catch {
     return 400

@@ -18,8 +18,8 @@ export interface Link {
   savedAt: number
   /** 마지막으로 맞췄을 때의 진행(progressMark) */
   synced: string
-  /** 보냈지만 답을 못 받은 진행. 서버에 이것이 있으면 내가 보낸 것이다 */
-  tried: string | null
+  /** 마지막으로 맞춘 뒤 보냈지만 답을 못 받은 진행들. 서버에 이 가운데 하나가 있으면 내가 보낸 것이다 */
+  tried: string[]
 }
 
 export interface Remote {
@@ -28,7 +28,7 @@ export interface Remote {
   savedAt: number
 }
 
-export type CloudProblem = 'offline' | 'limited' | 'newer' | 'gone'
+export type CloudProblem = 'offline' | 'limited' | 'too-big' | 'newer' | 'gone'
 
 interface Tools {
   fetch: typeof fetch
@@ -47,6 +47,8 @@ export class Cloud {
   onReplaced: () => void = () => {}
 
   private busy = false
+  /** 저장하는 도중에 돌아왔다. 그 저장이 실패하면 바로 서버를 본다 */
+  private checkNext = false
   private lastTry: number
   /** 마지막으로 보낸 상태 */
   private sent: GameState | null = null
@@ -62,11 +64,12 @@ export class Cloud {
   }
 
   /** 새 코드를 만들고 지금 기록을 올린다. */
-  async create(): Promise<'ok' | 'offline' | 'limited' | 'full'> {
+  async create(): Promise<'ok' | 'offline' | 'limited' | 'too-big' | 'full'> {
     const code = (this.pending ??= makeCode((n) => crypto.getRandomValues(new Uint8Array(n))))
     const { state } = this.store
     const res = await this.request('POST', '/api/saves', code, state)
     if (res?.status === 429) return 'limited'
+    if (res?.status === 413) return 'too-big'
     if (res?.status === 507) return 'full'
     if (res?.status !== 201 && res?.status !== 409) return 'offline'
     // 409는 답을 못 받은 지난번에 이미 만들어졌다는 뜻이다
@@ -75,7 +78,7 @@ export class Cloud {
     this.pending = null
     this.problem = null
     if (res.status === 201) this.sent = state
-    this.setLink({ code, rev: res.data.rev, savedAt: this.tools.now(), synced, tried: null })
+    this.setLink({ code, rev: res.data.rev, savedAt: this.tools.now(), synced, tried: [] })
     return 'ok'
   }
 
@@ -111,7 +114,7 @@ export class Cloud {
     const mark = progressMark(state)
     this.busy = true
     this.lastTry = this.tools.now()
-    this.setLink({ ...link, tried: mark })
+    this.setLink({ ...link, tried: [...link.tried.filter((t) => t !== mark), mark].slice(-CLOUD.rememberTries) })
     const res = await this.request('PUT', '/api/save', link.code, state, link.rev)
     this.busy = false
     // 기다리는 동안 끄거나 다른 코드로 바꿨으면 지난 답이다
@@ -119,14 +122,21 @@ export class Cloud {
     if (res?.status === 200) {
       this.sent = state
       this.problem = null
-      this.setLink({ ...link, rev: res.data.rev, savedAt: this.tools.now(), synced: mark, tried: null })
+      this.setLink({ ...link, rev: res.data.rev, savedAt: this.tools.now(), synced: mark, tried: [] })
     } else this.answered(res)
+    const { checkNext } = this
+    this.checkNext = false
+    if (checkNext && !res) await this.check()
   }
 
   /** 다른 기기가 앞서 갔는지 본다. 게임을 켤 때와 화면으로 돌아왔을 때 부른다. */
   async check(): Promise<void> {
     const { link } = this
-    if (!link || this.busy || this.conflict || this.store.replaced) return
+    if (!link || this.conflict || this.store.replaced) return
+    if (this.busy) {
+      this.checkNext = true
+      return
+    }
     this.busy = true
     const res = await this.request('GET', '/api/save', link.code)
     this.busy = false
@@ -137,12 +147,13 @@ export class Cloud {
     } else this.answered(res)
   }
 
-  /** 두 기록 가운데 이 기기의 것을 고른다. */
-  async keepMine(): Promise<void> {
-    if (!this.link || !this.conflict) return
-    this.setLink({ ...this.link, rev: this.conflict.rev, synced: progressMark(this.conflict.state), tried: null })
+  /** 두 기록 가운데 이 기기의 것을 고른다. 서버의 것은 되살릴 수 있게 남긴다. 남기지 못하면 아무것도 바꾸지 않고 false */
+  async keepMine(): Promise<boolean> {
+    if (!this.link || !this.conflict || !this.store.keepRescue(this.conflict.state)) return false
+    this.setLink({ ...this.link, rev: this.conflict.rev, synced: progressMark(this.conflict.state), tried: [] })
     this.conflict = this.sent = null
     await this.push()
+    return true
   }
 
   /** 두 기록 가운데 서버의 것을 고른다. 이 기기의 것은 되살릴 수 있게 남긴다. */
@@ -162,7 +173,13 @@ export class Cloud {
 
   /** 기기의 기록이 깨져 새로 시작했다. 그것으로 서버를 덮어쓰지 않고 고르게 한다. */
   distrust(): void {
-    if (this.link) this.setLink({ ...this.link, rev: -1, synced: '', tried: null })
+    if (this.link) this.setLink({ ...this.link, rev: -1, synced: '', tried: [] })
+  }
+
+  /** 알린 문제를 사용자가 보았다. */
+  seen(): void {
+    this.problem = null
+    this.notify()
   }
 
   /** 켜 보라고 권할 때가 됐는지. 한 번만 권한다 */
@@ -188,7 +205,7 @@ export class Cloud {
       return this.setLink(null)
     }
     if (res?.status === 200 || res?.status === 409) return this.settle(res.data)
-    this.problem = res?.status === 429 ? 'limited' : 'offline'
+    this.problem = res?.status === 429 ? 'limited' : res?.status === 413 ? 'too-big' : 'offline'
     this.notify()
   }
 
@@ -202,13 +219,15 @@ export class Cloud {
     }
     const mark = theirs === 'broken' ? null : progressMark(theirs.state)
     const mine = progressMark(this.store.state)
-    if (theirs === 'broken' || mark === link.synced || mark === link.tried || mark === mine) {
+    if (theirs === 'broken' || mark === link.synced || link.tried.includes(mark!) || mark === mine) {
       // 서버가 깨졌거나, 답을 못 받았을 뿐 내가 보낸 것이다. 번호만 맞추고 다음 차례에 덮어쓴다
       this.problem = null
       this.lastTry = 0
-      return this.setLink({ ...link, rev: data.rev, synced: mark ?? '', tried: null })
+      return this.setLink({ ...link, rev: data.rev, synced: mark ?? '', tried: [] })
     }
-    if (mine === link.synced && this.adopt(link.code, theirs, false)) return
+    // 늘 하던 대로 받아 온 것은 되살릴 기록을 밀어내지 않는다. 뒤처진 기록이면 다른 기기에서 잘못 골랐을 수 있어 남긴다
+    const behind = theirs.state.bestStage < this.store.state.bestStage
+    if (mine === link.synced && this.adopt(link.code, theirs, behind)) return
     this.conflict = theirs
     this.notify()
   }
@@ -217,7 +236,7 @@ export class Cloud {
     if (!this.store.restore(state, keep)) return false
     this.conflict = this.problem = null
     this.sent = state
-    this.setLink({ code, rev, savedAt: this.tools.now(), synced: progressMark(state), tried: null })
+    this.setLink({ code, rev, savedAt: this.tools.now(), synced: progressMark(state), tried: [] })
     this.onReplaced()
     return true
   }
@@ -287,9 +306,9 @@ function readLink(raw: string | null): Link | null {
   }
 }
 
-/** 진행을 견주는 값. 가만히 두어도 바뀌는 방치 골드와 시각, 기기마다 다를 수 있는 설정은 빼고 본다 */
-export function progressMark({ gold: _, lastSeen: __, settings: ___, ...rest }: GameState): string {
-  const text = JSON.stringify(rest, (_key, v: unknown) =>
+/** 진행을 견주는 값. 가만히 두어도 바뀌는 방치 골드와 시각, 자동 편성이 짠 팀, 기기마다 다를 수 있는 설정은 빼고 본다 */
+export function progressMark({ gold: _, lastSeen: __, settings, team, ...rest }: GameState): string {
+  const text = JSON.stringify(settings.autoTeam ? rest : { ...rest, team }, (_key, v: unknown) =>
     typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)
   // 53비트 해시(cyrb53). 우연히 같을 일이 없으면 되고, 숨기려는 값이 아니다
   let a = 0xdeadbeef, b = 0x41c6ce57

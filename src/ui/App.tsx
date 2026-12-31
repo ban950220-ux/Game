@@ -15,10 +15,11 @@ const randomSeed = () => Math.floor(Math.random() * 2 ** 32)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** 파일 하나로 된 게임에는 서버가 없고, 저장을 막은 브라우저에서는 이어도 남지 않는다. */
-function openCloud({ store, notice }: Opened): Cloud | null {
-  if (!store || notice === 'no-storage' || import.meta.env.MODE === 'single') return null
+function openCloud(opened: Opened): Cloud | null {
+  if (!opened.store || opened.notice === 'no-storage' || import.meta.env.MODE === 'single') return null
+  const { store, isNew } = opened
   const cloud = new Cloud(store, slot, { fetch: (...args) => fetch(...args), now: Date.now })
-  if (notice === 'broken') cloud.distrust()
+  if (isNew) cloud.distrust()
   return cloud
 }
 

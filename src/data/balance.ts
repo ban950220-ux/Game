@@ -118,6 +118,8 @@ export const CARD = {
 
 /** 연타의 간격, 지속 피해가 들어가는 간격, 여러 발을 쏠 때 총알 사이 간격 */
 export const SKILL_TIMING = { hitEvery: 0.14, tickEvery: 0.5, shotSpread: 14 }
+/** 끌어모을 자리를 찾을 때 한 무리로 보는 거리 */
+export const GATHER_RADIUS = 70
 
 /**
  * power는 주인 공격력의 배수, cooldown과 duration은 초, slow의 value는 줄어드는 속도 비율.
@@ -275,5 +277,8 @@ export const MISSION = {
 /** 그날의 효과. reroll은 더해지는 횟수, 나머지는 늘어나는 비율 */
 export const BUFF = { dogAttack: 0.2, wallHp: 0.2, reroll: 1, idleGold: 0.2 }
 
-/** 이어하기. everyMs마다 한 번까지 저장하고, offerStage를 깨면 한 번 권한다. bootWaitMs는 켤 때 서버를 기다리는 시간 */
-export const CLOUD = { everyMs: 120_000, offerStage: 5, bootWaitMs: 2000, timeoutMs: 15_000 }
+/**
+ * 이어하기. everyMs마다 한 번까지 저장하고, offerStage를 깨면 한 번 권한다. bootWaitMs는 켤 때 서버를 기다리는 시간.
+ * 답을 못 받은 저장은 rememberTries번까지 기억한다(끊긴 채 세 시간쯤)
+ */
+export const CLOUD = { everyMs: 120_000, offerStage: 5, bootWaitMs: 2000, timeoutMs: 15_000, rememberTries: 100 }

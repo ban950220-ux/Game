@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks'
 import { actionSound } from '../app/battleSounds'
-import type { Cloud } from '../app/cloud'
+import type { Cloud, Remote } from '../app/cloud'
 import { currentMoment } from '../app/clock'
 import { exposeForTests, seedSource } from '../app/params'
 import { Session } from '../app/session'
@@ -15,7 +15,7 @@ import { Reload } from './App'
 import { BattleArea } from './BattleArea'
 import { CardPicker } from './CardPicker'
 import { Dialog } from './Dialog'
-import { CloudOffer, CloudSave, Conflict, Join } from './dialogs/CloudSave'
+import { CloudGone, CloudOffer, CloudSave, Conflict, Join } from './dialogs/CloudSave'
 import { GiftBox } from './dialogs/GiftBox'
 import { IdleGold } from './dialogs/IdleGold'
 import { ImportBackup } from './dialogs/ImportBackup'
@@ -53,8 +53,8 @@ export function Game({ bank, store, cloud, notice }: Props) {
   const [warning, setWarning] = useState(notice)
   const [away, setAway] = useState(false)
   const awayRef = useRef(false)
-  /** 두 기록 중 고르기를 이번에는 미뤘다 */
-  const [later, setLater] = useState(false)
+  /** 나중에 고르기로 미룬 다른 기기의 기록. 그 뒤에 또 갈라지면 다시 묻는다 */
+  const [later, setLater] = useState<Remote | null>(null)
 
   useEffect(() => store.subscribe(refresh), [store])
   useEffect(() => cloud?.subscribe(refresh), [cloud])
@@ -159,8 +159,10 @@ export function Game({ bank, store, cloud, notice }: Props) {
     </Dialog>
   ) : modal ? (
     <ModalView modal={modal} />
-  ) : cloud?.conflict && !later ? (
-    <Conflict onLater={() => setLater(true)} />
+  ) : cloud?.conflict && cloud.conflict !== later ? (
+    <Conflict onLater={() => setLater(cloud.conflict)} />
+  ) : cloud?.problem === 'gone' ? (
+    <CloudGone />
   ) : away ? (
     <IdleGold onDone={() => { awayRef.current = false; setAway(false) }} />
   ) : !state.welcomed ? (

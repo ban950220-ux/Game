@@ -11,7 +11,7 @@ const MINUTE = 60_000
 let now: number
 let db: ReturnType<typeof memoryDb>
 /** 서버까지의 길. 끊거나, 답만 잃어버리게 할 수 있다 */
-let net: { down: boolean; loseAnswer: boolean; log: string[] }
+let net: { down: boolean; loseAnswer: boolean | 'once'; log: string[] }
 beforeEach(() => {
   now = Date.parse('2027-01-02T12:00:00Z')
   db = memoryDb()
@@ -22,24 +22,29 @@ const send: typeof fetch = async (path, init) => {
   net.log.push(`${init?.method ?? 'GET'} ${path}`)
   if (net.down) throw new TypeError('끊김')
   const res = await saves(new Request(new URL(String(path), 'https://game.example'), init), db, now)
-  if (net.loseAnswer) throw new TypeError('답이 오지 않음')
+  if (net.loseAnswer) {
+    if (net.loseAnswer === 'once') net.loseAnswer = false
+    throw new TypeError('답이 오지 않음')
+  }
   return res
 }
 
 /** 기기 하나. open을 부르면 게임을 껐다 켠 것과 같다 */
 function device(init: Partial<GameState> = {}) {
   const data: Record<string, string> = { 'guard-dog': JSON.stringify({ ...newGame(now, 1), ...init }) }
-  const slot: SaveSlot = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v } }
+  const slot: SaveSlot = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { if (game.full) throw new Error('자리가 없다'); data[k] = v } }
+  let game = { full: false }
   const open = () => {
     const { store } = openStore(slot, { now, seed: 1, id: String(Math.random()) })
     const cloud = new Cloud(store!, slot, { fetch: send, now: () => now })
-    const game = {
-      store: store!, cloud, data, reloads: 0, open,
+    const opened = {
+      full: false, store: store!, cloud, data, reloads: 0, open,
       play: (over: Partial<GameState>) => store!.update((s) => ({ ...s, ...over })),
       wait: async (ms: number) => { now += ms; await cloud.tick() },
     }
-    cloud.onReplaced = () => { game.reloads++ }
-    return game
+    cloud.onReplaced = () => { opened.reloads++ }
+    game = opened
+    return opened
   }
   return open()
 }
@@ -141,6 +146,47 @@ describe('저절로 저장', () => {
     expect(onServer().bestStage).toBe(4)
   })
 
+  test('답을 잃은 뒤에도 계속 놀다가 다시 보내면, 여러 번 전에 보낸 것도 내 것으로 알아본다', async () => {
+    const a = device()
+    await link(a)
+    net.loseAnswer = true
+    a.play({ bestStage: 1 })
+    await a.cloud.push()
+    net.loseAnswer = false
+    net.down = true
+    for (let stage = 2; stage <= 12; stage++) {
+      a.play({ bestStage: stage })
+      await a.wait(CLOUD.everyMs)
+    }
+    net.down = false
+    a.play({ bestStage: 13 })
+    await a.wait(CLOUD.everyMs)
+    await a.wait(1000)
+    expect(a.cloud.conflict).toBeNull()
+    expect(onServer().bestStage).toBe(13)
+    // 저장이 되면 지난 것은 잊는다
+    expect(a.cloud.link!.tried).toEqual([])
+  })
+
+  test('저장하는 도중에 돌아왔는데 그 저장의 답을 잃으면, 곧바로 서버를 다시 본다', async () => {
+    const a = device({ bestStage: 5 })
+    await link(a)
+    a.play({ bestStage: 6 })
+    net.loseAnswer = 'once'
+    await Promise.all([a.cloud.push(), a.cloud.check()])
+    expect(net.log.at(-1)).toBe('GET /api/save')
+    expect(a.cloud.problem).toBeNull()
+    expect(a.cloud.conflict).toBeNull()
+  })
+
+  test('기록이 너무 커서 거절되면 끊긴 것과 구별한다', async () => {
+    const a = device()
+    await link(a)
+    a.play({ items: Array.from({ length: 2000 }, (_, i) => ({ uid: `item-${i}`, kind: 'bone-pistol', grade: 0 })) as GameState['items'] })
+    await a.cloud.push()
+    expect(a.cloud.problem).toBe('too-big')
+  })
+
   test('하루 횟수를 다 쓰면 알리고, 게임은 그대로다', async () => {
     const a = device()
     await link(a)
@@ -227,11 +273,44 @@ describe('다른 기기에서', () => {
 
   test('이 기기의 기록을 고르면 서버가 바뀌고, 다른 기기가 그것을 받는다', async () => {
     const { a, b } = await split()
-    await a.cloud.keepMine()
+    expect(await a.cloud.keepMine()).toBe(true)
     expect(a.cloud.conflict).toBeNull()
     expect(onServer().bestStage).toBe(7)
     await b.cloud.check()
     expect(b.store.state.bestStage).toBe(7)
+    // 잘못 골랐어도 고르지 않은 기록은 두 기기 모두에서 되살릴 수 있다
+    expect(a.store.rescue!.bestStage).toBe(8)
+    expect(b.store.rescue!.bestStage).toBe(8)
+  })
+
+  test('고르지 않은 기록을 남겨 두지 못하면 아무것도 바꾸지 않는다', async () => {
+    const { a } = await split()
+    a.full = true
+    expect(await a.cloud.keepMine()).toBe(false)
+    expect(a.cloud.conflict!.state.bestStage).toBe(8)
+    expect(onServer().bestStage).toBe(8)
+  })
+
+  test('자동 편성이 팀만 바꾼 것은 따로 진행한 것으로 보지 않는다', async () => {
+    const a = device({ bestStage: 5 })
+    const b = await joined(await link(a))
+    b.play({ bestStage: 8 })
+    await b.cloud.push()
+    a.play({ team: ['cat'] })
+    await a.cloud.check()
+    expect(a.cloud.conflict).toBeNull()
+    expect(a.store.state.bestStage).toBe(8)
+  })
+
+  test('팀을 직접 짜는 사람에게는 팀도 진행이다', async () => {
+    const init = newGame(now, 1)
+    const a = device({ bestStage: 5, settings: { ...init.settings, autoTeam: false } })
+    const b = await joined(await link(a))
+    b.play({ bestStage: 8 })
+    await b.cloud.push()
+    a.play({ team: ['cat'] })
+    await a.cloud.check()
+    expect(a.cloud.conflict!.state.bestStage).toBe(8)
   })
 
   test('서버의 기록을 고르면 기기가 바뀌고, 하던 기록은 남겨 둔다', async () => {
@@ -317,6 +396,8 @@ describe('지우기', () => {
     await a.cloud.push()
     expect(a.cloud.link).toBeNull()
     expect(a.cloud.problem).toBe('gone')
+    a.cloud.seen()
+    expect(a.cloud.problem).toBeNull()
     expect(a.store.state.bestStage).toBe(6)
   })
 })
