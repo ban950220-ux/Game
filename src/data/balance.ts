@@ -68,7 +68,7 @@ export const ENEMY_DAMAGE = { perStage: 1.2 }
 export const MID_BOSS = { hp: 12, damage: 4, speed: 0.7, size: 2, xp: 20 }
 /** 메인 보스. revive는 다시 일어날 때의 체력 비율, budget은 함께 나오는 적의 양 */
 export const MAIN_BOSS = {
-  every: 5, hp: 18, damage: 6, speed: 0.6, radius: 58, xp: 30, budget: 0.5,
+  every: 5, hp: 17, damage: 6, speed: 0.6, radius: 58, xp: 30, budget: 0.5,
   revive: 0.5, summonEvery: 6, summonCount: 3,
 }
 /** 보스마다 다른 움직임. 시간은 초 */
@@ -300,7 +300,7 @@ export const SPECIAL = {
 
 /** 뽑기. rates와 itemGrades(일반, 희귀, 영웅, 전설)는 화면에 그대로 공개한다 */
 export const GACHA = {
-  price: 50, pity: 50, welcomeCount: 10, goldHours: 14, shards: [1, 3] as const,
+  price: 50, pity: 50, welcomeCount: 10, goldHours: 16, shards: [1, 3] as const,
   rates: { companion: 0.15, item: 0.35, shards: 0.35, gold: 0.15 },
   itemGrades: [0.75, 0.2, 0.05, 0],
 }
@@ -347,10 +347,10 @@ export const COST = { base: 18_000, fullPriceAt: 18, growth: 1.109, steadyFrom: 
  * 방치 수입. 초당 골드는 통과한 스테이지마다 perStage배가 된다.
  * buyGems개로 buyHours시간치를 바로 받을 수 있다.
  */
-export const IDLE = { base: 1.5, perStage: 1.22, maxHours: 24, buyGems: 100, buyHours: 6 }
+export const IDLE = { base: 1.5, perStage: 1.22, maxHours: 24, buyGems: 100, buyHours: 7 }
 
 /** 이기면 방치 winMinutes분치, 지면 그 lossShare만큼에서 도달한 웨이브 비율로 받는다 */
-export const REWARD = { winMinutes: 30, lossShare: 0.8 }
+export const REWARD = { winMinutes: 30, lossShare: 0.9 }
 
 export const REROLLS = 2
 
