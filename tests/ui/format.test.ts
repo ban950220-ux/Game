@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatNumber } from '../../src/ui/format'
+import { ago, formatNumber } from '../../src/ui/format'
 
 test.each([
   [0, '0'],
@@ -17,4 +17,10 @@ test.each([
   [1.5e12, '1.5조'],
 ])('%d은 %s', (n, text) => {
   expect(formatNumber(n)).toBe(text)
+})
+
+test('지난 시간을 가장 큰 단위 하나로 말한다', () => {
+  const minute = 60_000
+  const shown = [0, minute - 1, minute, 59 * minute, 60 * minute, 1439 * minute, 1440 * minute, 72 * 60 * minute]
+  expect(shown.map(ago)).toEqual(['방금', '방금', '1분 전', '59분 전', '1시간 전', '23시간 전', '1일 전', '3일 전'])
 })

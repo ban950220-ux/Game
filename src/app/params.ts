@@ -1,4 +1,5 @@
 import type { Session } from './session'
+import type { Store } from './store'
 
 const params = new URLSearchParams(location.search)
 
@@ -15,10 +16,10 @@ export function seedSource(): () => number {
 declare global {
   interface Window {
     /** 주소에 seed를 붙였을 때만 있다. 화면 검사가 전투를 들여다볼 때 쓴다 */
-    guardDog?: { session: Session }
+    guardDog?: { session: Session; store: Store }
   }
 }
 
-export function exposeForTests(session: Session): void {
-  if (params.has('seed')) window.guardDog = { session }
+export function exposeForTests(session: Session, store: Store): void {
+  if (params.has('seed')) window.guardDog = { session, store }
 }

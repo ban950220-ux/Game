@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks'
 import { actionSound } from '../app/battleSounds'
+import type { Cloud } from '../app/cloud'
 import { currentMoment } from '../app/clock'
 import { exposeForTests, seedSource } from '../app/params'
 import { Session } from '../app/session'
@@ -14,6 +15,7 @@ import { Reload } from './App'
 import { BattleArea } from './BattleArea'
 import { CardPicker } from './CardPicker'
 import { Dialog } from './Dialog'
+import { CloudOffer, CloudSave, Conflict, Join } from './dialogs/CloudSave'
 import { GiftBox } from './dialogs/GiftBox'
 import { IdleGold } from './dialogs/IdleGold'
 import { ImportBackup } from './dialogs/ImportBackup'
@@ -22,7 +24,7 @@ import { Odds } from './dialogs/Odds'
 import { Pulls } from './dialogs/Pulls'
 import { Settings } from './dialogs/Settings'
 import { Target } from './dialogs/Target'
-import { GameContext, type Game as GameApi, type MenuId, type Modal } from './game-context'
+import { GameContext, useGame, type Game as GameApi, type MenuId, type Modal } from './game-context'
 import { Gacha } from './panels/Gacha'
 import { Mission } from './panels/Mission'
 import { Team } from './panels/Team'
@@ -34,7 +36,14 @@ const SAVE_EVERY = 5
 
 const PANELS = { upgrade: Upgrade, team: Team, mission: Mission, gacha: Gacha }
 
-export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; notice: 'broken' | 'no-storage' | null }) {
+interface Props {
+  bank: SpriteBank
+  store: Store
+  cloud: Cloud | null
+  notice: 'broken' | 'no-storage' | null
+}
+
+export function Game({ bank, store, cloud, notice }: Props) {
   const session = useMemo(() => new Session(store, { moment: currentMoment, seed: seedSource() }), [store])
   const speaker = useMemo(() => new Speaker(), [])
   const [, refresh] = useReducer((n: number, _: void) => n + 1, 0)
@@ -44,10 +53,14 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
   const [warning, setWarning] = useState(notice)
   const [away, setAway] = useState(false)
   const awayRef = useRef(false)
+  /** 두 기록 중 고르기를 이번에는 미뤘다 */
+  const [later, setLater] = useState(false)
 
   useEffect(() => store.subscribe(refresh), [store])
+  useEffect(() => cloud?.subscribe(refresh), [cloud])
+  useEffect(() => { if (cloud) cloud.onReplaced = () => location.reload() }, [cloud])
   useEffect(() => speaker.listen(), [speaker])
-  useEffect(() => exposeForTests(session), [session])
+  useEffect(() => exposeForTests(session, store), [session, store])
 
   useEffect(() => {
     let ticks = 0
@@ -61,10 +74,20 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
       }
       store.dispatch({ type: 'collect-idle', at })
       if (++ticks % SAVE_EVERY === 0) store.save()
+      cloud?.tick()
     }
-    const onVisible = () => { if (document.hidden) store.save(); else tick() }
+    const onVisible = () => {
+      if (document.hidden) onLeave()
+      else {
+        tick()
+        cloud?.check()
+      }
+    }
     const onOtherWindow = () => { store.checkOwner() }
-    const onLeave = () => store.save()
+    const onLeave = () => {
+      store.save()
+      cloud?.push()
+    }
     tick()
     const timer = setInterval(tick, 1000)
     document.addEventListener('visibilitychange', onVisible)
@@ -76,7 +99,7 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
       removeEventListener('storage', onOtherWindow)
       removeEventListener('pagehide', onLeave)
     }
-  }, [store])
+  }, [store, cloud])
 
   const { state } = store
   speaker.on = state.settings.sound && !store.replaced
@@ -97,7 +120,7 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
     if (id !== 'team') session.editTeam(false)
   }
   const game: GameApi = {
-    store, state, session, refresh,
+    store, state, session, cloud, refresh,
     at: currentMoment(),
     look: { gun: equippedItem(state, 'gun')?.kind ?? null, scarf: equippedItem(state, 'scarf')?.kind ?? null },
     dispatch: (action) => {
@@ -129,10 +152,15 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
       <p>{warning === 'broken'
         ? '저장된 기록이 깨져 있어서 새로 시작했어요. 깨진 기록은 지우지 않고 이 기기에 남겨 두었어요.'
         : '이 브라우저가 저장을 막고 있어요. 지금 하는 게임은 창을 닫으면 사라져요. 비공개 창이라면 일반 창에서 열어 주세요.'}</p>
+      {warning === 'broken' && store.rescue && (
+        <button onClick={() => { setModal({ kind: 'import', backup: store.rescue!, rescue: true }); setWarning(null) }}>지난 기록 되살리기</button>
+      )}
       <button class="main" onClick={() => setWarning(null)}>알겠어요</button>
     </Dialog>
   ) : modal ? (
     <ModalView modal={modal} />
+  ) : cloud?.conflict && !later ? (
+    <Conflict onLater={() => setLater(true)} />
   ) : away ? (
     <IdleGold onDone={() => { awayRef.current = false; setAway(false) }} />
   ) : !state.welcomed ? (
@@ -141,6 +169,8 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
       <p>강아지를 도와줄 새 친구와 장비가 들어 있어요.</p>
       <button class="main" onClick={openParcel}>뜯어 보기</button>
     </Dialog>
+  ) : cloud?.shouldOffer && session.phase !== 'battle' ? (
+    <CloudOffer />
   ) : null
 
   return (
@@ -165,12 +195,16 @@ export function Game({ bank, store, notice }: { bank: SpriteBank; store: Store; 
 }
 
 function ModalView({ modal }: { modal: Modal }) {
+  const { show } = useGame()
   switch (modal.kind) {
     case 'settings': return <Settings />
     case 'odds': return <Odds />
     case 'target': return <Target />
     case 'mission-form': return <MissionForm />
-    case 'import': return <ImportBackup backup={modal.backup} />
+    case 'cloud': return <CloudSave />
+    case 'conflict': return <Conflict onLater={() => show(null)} />
+    case 'join': return <Join code={modal.code} found={modal.found} />
+    case 'import': return <ImportBackup backup={modal.backup} rescue={modal.rescue} />
     case 'remove-mission': return <ConfirmRemove mission={modal.mission} />
     case 'gift': return <GiftBox gift={modal.gift} at={modal.at} />
     case 'pulls': return <Pulls key={modal.pulls} pulls={modal.pulls} title={modal.title} />

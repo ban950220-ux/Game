@@ -274,3 +274,6 @@ export const MISSION = {
 }
 /** 그날의 효과. reroll은 더해지는 횟수, 나머지는 늘어나는 비율 */
 export const BUFF = { dogAttack: 0.2, wallHp: 0.2, reroll: 1, idleGold: 0.2 }
+
+/** 이어하기. everyMs마다 한 번까지 저장하고, offerStage를 깨면 한 번 권한다. bootWaitMs는 켤 때 서버를 기다리는 시간 */
+export const CLOUD = { everyMs: 120_000, offerStage: 5, bootWaitMs: 2000, timeoutMs: 15_000 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { BEFORE_IMPORT_KEY, OWNER_KEY, openStore, SAVE_KEY, type SaveSlot } from '../../src/app/store'
+import { LAST_GOOD_KEY, RESCUE_KEY, OWNER_KEY, openStore, SAVE_KEY, type SaveSlot } from '../../src/app/store'
 import { serialize } from '../../src/core/save'
 import { newGame } from '../../src/core/state'
 
@@ -111,10 +111,10 @@ describe('백업 불러오기', () => {
     expect(store!.restore(backup)).toBe(true)
     expect(store!.state).toEqual(backup)
     expect(saved(slot).bestStage).toBe(1)
-    expect(JSON.parse(slot.data[BEFORE_IMPORT_KEY]!).bestStage).toBe(6)
+    expect(JSON.parse(slot.data[RESCUE_KEY]!).bestStage).toBe(6)
   })
 
-  test.each([['따로 남길 때', BEFORE_IMPORT_KEY], ['백업을 쓸 때', SAVE_KEY]])('%s 저장이 실패하면 지금 기록으로 계속한다', (_, full) => {
+  test.each([['따로 남길 때', RESCUE_KEY], ['백업을 쓸 때', SAVE_KEY]])('%s 저장이 실패하면 지금 기록으로 계속한다', (_, full) => {
     const slot = playing()
     const { store } = open(slot)
     const { setItem } = slot
@@ -134,5 +134,39 @@ describe('백업 불러오기', () => {
     open(slot, 'b')
     expect(first.restore(backup)).toBe(false)
     expect(saved(slot).bestStage).toBe(6)
+  })
+})
+
+describe('기록 되살리기', () => {
+  test('기록이 깨지면 지난번에 열었을 때의 기록을 되살릴 수 있다', () => {
+    const slot = memory({ [SAVE_KEY]: serialize({ ...newGame(0, 1), bestStage: 6 }) })
+    expect(open(slot).store!.rescue).toBeNull()
+    slot.data[SAVE_KEY] = '{oops'
+    const { store, notice } = open(slot)
+    expect(notice).toBe('broken')
+    expect(store!.rescue!.bestStage).toBe(6)
+    // 새로 시작해서 하다가 다시 열어도 남아 있다
+    store!.dispatch({ type: 'set', settings: { speed: 2 } })
+    const later = open(slot).store!
+    expect(later.rescue!.bestStage).toBe(6)
+    expect(later.restore(later.rescue!)).toBe(true)
+    expect(saved(slot).bestStage).toBe(6)
+    // 되살리기 전의 기록으로 다시 돌아갈 수도 있다
+    expect(later.rescue!.bestStage).toBe(0)
+  })
+
+  test('되살릴 기록까지 깨져 있으면 없는 것으로 본다', () => {
+    const slot = memory({ [RESCUE_KEY]: '{oops' })
+    expect(open(slot).store!.rescue).toBeNull()
+  })
+
+  test('사본을 남길 자리가 없어도 게임은 저장되면서 열린다', () => {
+    const slot = memory({ [SAVE_KEY]: serialize({ ...newGame(0, 1), bestStage: 6 }) })
+    const { setItem } = slot
+    slot.setItem = (k, v) => { if (k === LAST_GOOD_KEY) throw new Error('가득 참'); setItem(k, v) }
+    const { store, notice } = open(slot)
+    expect(notice).toBeNull()
+    store!.dispatch({ type: 'set', settings: { speed: 2 } })
+    expect(saved(slot).settings.speed).toBe(2)
   })
 })

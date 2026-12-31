@@ -316,6 +316,10 @@ dialog::backdrop { background: rgb(44 29 58 / .62); }
 .big { height: 170px; margin: 0 auto; }
 .amount { display: flex; align-items: center; justify-content: center; gap: 8px; font: 34px Jua; color: var(--ink); }
 .amount .ic { width: 34px; height: 34px; }
+.code-box { display: grid; gap: 10px; padding: 14px 10px 10px; text-align: center; border: var(--line); border-radius: 16px; background: #fff; }
+.code-box output { font: clamp(20px, 6.6vw, 27px) Jua; white-space: nowrap; user-select: all; }
+.code-box button, .line .small { flex: none; height: 42px; padding: 0 16px; font-size: 17px; }
+.dialog-body > button:not(.main, .text), form > button { min-height: 44px; font-size: 18px; }
 form { display: flex; flex-direction: column; gap: 10px; }
 label { font-size: 18px; }
 label input { margin-top: 4px; }

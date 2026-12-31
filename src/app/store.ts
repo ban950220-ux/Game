@@ -3,8 +3,10 @@ import { parseSave, serialize } from '../core/save'
 import { newGame, type GameState } from '../core/state'
 
 export const SAVE_KEY = 'guard-dog'
-/** 백업을 불러오기 전의 기록. 잘못 불러왔을 때를 위해 하나만 남긴다 */
-export const BEFORE_IMPORT_KEY = 'guard-dog-before-import'
+/** 되살릴 수 있는 기록 하나. 다른 기록으로 바꾸기 전의 것이거나, 깨지기 전의 것이다 */
+export const RESCUE_KEY = 'guard-dog-before-import'
+/** 마지막으로 게임을 열었을 때의 멀쩡한 기록 */
+export const LAST_GOOD_KEY = 'guard-dog-last-good'
 /** 마지막에 연 창의 번호. 두 창이 서로의 기록을 덮어쓰지 않게 한다. */
 export const OWNER_KEY = 'guard-dog-owner'
 
@@ -50,11 +52,11 @@ export class Store {
     }
   }
 
-  /** 백업으로 바꾼다. 하나라도 저장하지 못하면 지금 기록을 그대로 두고 false를 돌려준다. */
-  restore(backup: GameState): boolean {
+  /** 다른 기록으로 바꾼다. keep이면 지금 기록을 되살릴 수 있게 남긴다. 하나라도 저장하지 못하면 그대로 두고 false를 돌려준다. */
+  restore(backup: GameState, keep = true): boolean {
     try {
       if (!this.slot || this.checkOwner()) return false
-      this.slot.setItem(BEFORE_IMPORT_KEY, serialize(this.state))
+      if (keep) this.slot.setItem(RESCUE_KEY, serialize(this.state))
       this.slot.setItem(SAVE_KEY, serialize(backup))
     } catch {
       return false
@@ -63,6 +65,16 @@ export class Store {
     this.saveFailed = false
     this.notify()
     return true
+  }
+
+  /** 되살릴 수 있는 기록. 없으면 null */
+  get rescue(): GameState | null {
+    try {
+      const loaded = parseSave(this.slot?.getItem(RESCUE_KEY) ?? '', newGame(this.state.lastSeen, 1))
+      return loaded.ok ? loaded.state : null
+    } catch {
+      return null
+    }
   }
 
   /** 다른 창이 게임을 가져갔으면 true */
@@ -84,6 +96,13 @@ export class Store {
   }
 }
 
+/** 있으면 좋은 사본이라, 남기지 못해도 게임을 연다. */
+function keepCopy(slot: SaveSlot, key: string, raw: string | null): void {
+  try {
+    if (raw !== null) slot.setItem(key, raw)
+  } catch { /* 저장 공간이 모자란다 */ }
+}
+
 export type Opened =
   | { store: Store; notice: 'broken' | 'no-storage' | null }
   | { store: null; notice: 'newer-version' }
@@ -96,6 +115,8 @@ export function openStore(slot: SaveSlot, { now, seed, id }: { now: number; seed
     if (loaded && !loaded.ok && loaded.reason === 'newer-version') return { store: null, notice: 'newer-version' }
     // 깨진 기록도 나중에 살릴 수 있게 남겨 둔다. 남기지 못하면 덮어쓰지 않는다
     if (loaded && !loaded.ok) slot.setItem(`${SAVE_KEY}-broken-${now}`, raw!)
+    if (loaded?.ok) keepCopy(slot, LAST_GOOD_KEY, raw)
+    else if (loaded) keepCopy(slot, RESCUE_KEY, slot.getItem(LAST_GOOD_KEY))
     slot.setItem(OWNER_KEY, id)
     if (loaded?.ok) return { store: new Store(loaded.state, slot, id), notice: null }
     return { store: new Store(fresh, slot, id), notice: loaded ? 'broken' : null }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
+import { Cloud } from '../app/cloud'
 import { openStore, type Opened, type SaveSlot } from '../app/store'
+import { CLOUD } from '../data/balance'
 import { loadSprites, type SpriteBank } from '../view/sprites'
 import { Game } from './Game'
 
@@ -10,20 +12,34 @@ const slot: SaveSlot = {
 }
 const randomSeed = () => Math.floor(Math.random() * 2 ** 32)
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** 파일 하나로 된 게임에는 서버가 없고, 저장을 막은 브라우저에서는 이어도 남지 않는다. */
+function openCloud({ store, notice }: Opened): Cloud | null {
+  if (!store || notice === 'no-storage' || import.meta.env.MODE === 'single') return null
+  const cloud = new Cloud(store, slot, { fetch: (...args) => fetch(...args), now: Date.now })
+  if (notice === 'broken') cloud.distrust()
+  return cloud
+}
+
 export function App() {
   const [bank, setBank] = useState<SpriteBank | null>(null)
   const [failed, setFailed] = useState(false)
-  const [opened, setOpened] = useState<Opened | null>(null)
+  const [opened, setOpened] = useState<(Opened & { cloud: Cloud | null }) | null>(null)
   useEffect(() => {
     // 캔버스 글자도 같은 글꼴로 나오도록 글꼴까지 기다린다. 글꼴이 늦어도 게임은 시작한다
-    const font = Promise.race([document.fonts.load('20px Jua', '가나다0123'), new Promise((r) => setTimeout(r, 2500))])
-    Promise.all([loadSprites(), font.catch(() => null)]).then(([sprites]) => {
-      setOpened(openStore(slot, { now: Date.now(), seed: randomSeed(), id: `${Date.now()}-${randomSeed()}` }))
+    const font = Promise.race([document.fonts.load('20px Jua', '가나다0123'), wait(2500)])
+    Promise.all([loadSprites(), font.catch(() => null)]).then(async ([sprites]) => {
+      const game = openStore(slot, { now: Date.now(), seed: randomSeed(), id: `${Date.now()}-${randomSeed()}` })
+      const cloud = openCloud(game)
+      // 다른 기기가 앞서 갔으면 시작하기 전에 받아 온다. 서버가 늦으면 기다리지 않는다
+      if (cloud?.link) await Promise.race([cloud.check(), wait(CLOUD.bootWaitMs)])
+      setOpened({ ...game, cloud })
       setBank(sprites)
     }, () => setFailed(true))
   }, [])
 
-  if (bank && opened?.store) return <Game bank={bank} store={opened.store} notice={opened.notice} />
+  if (bank && opened?.store) return <Game bank={bank} store={opened.store} notice={opened.notice} cloud={opened.cloud} />
   return (
     <main class="phone splash">
       {failed ? (

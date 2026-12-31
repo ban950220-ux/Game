@@ -1,3 +1,5 @@
+import { saves, type Db } from './saves'
+
 /** 빌드한 파일 하나와 그 내용의 해시 */
 export interface HostedFile {
   body: ArrayBuffer
@@ -14,7 +16,13 @@ const TYPES: Record<string, string> = {
   webmanifest: 'application/manifest+json',
 }
 
-/** 빌드한 게임 파일을 내준다. 기록은 각자 기기에만 있어서 서버는 아무것도 저장하지 않는다. */
+/** /api/는 이어하기 기록, 나머지는 게임 파일이다. */
+export async function handle(request: Request, files: Record<string, HostedFile>, db: Db | undefined, now: number): Promise<Response> {
+  if (!new URL(request.url).pathname.startsWith('/api/')) return serve(request, files)
+  return db ? saves(request, db, now) : new Response(null, { status: 503 })
+}
+
+/** 빌드한 게임 파일을 내준다. */
 export function serve(request: Request, files: Record<string, HostedFile>): Response {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } })

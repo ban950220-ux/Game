@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { serve } from '../../hosting/worker'
+import { handle, serve } from '../../hosting/worker'
+import { memoryDb } from './memoryDb'
 
 const bytes = (text: string) => new TextEncoder().encode(text).buffer
 const files = {
@@ -62,4 +63,14 @@ test('읽기만 받는다', () => {
 
 test('검색에 나오지 않게 한다', () => {
   expect(get('/').headers.get('X-Robots-Tag')).toBe('noindex')
+})
+
+test('/api/는 기록 저장으로, 나머지는 파일로 보낸다', async () => {
+  const db = memoryDb()
+  const api = await handle(new Request('https://game.example/api/save'), files, db, 0)
+  expect(api.status).toBe(401)
+  expect((await handle(new Request('https://game.example/'), files, db, 0)).status).toBe(200)
+  // 데이터베이스를 잇지 않고 올렸을 때도 게임은 열린다
+  expect((await handle(new Request('https://game.example/'), files, undefined, 0)).status).toBe(200)
+  expect((await handle(new Request('https://game.example/api/save'), files, undefined, 0)).status).toBe(503)
 })

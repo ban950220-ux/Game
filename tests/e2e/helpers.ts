@@ -17,11 +17,14 @@ interface Options {
   seed?: number
   /** 저장을 넣지 않고 처음 켠 것처럼 시작한다 */
   fresh?: boolean
+  /** 이어하기를 권하는 창도 띄운다 */
+  offer?: boolean
 }
 
 /** 원하는 기록에서 게임을 연다. 환영 택배는 이미 뜯은 것으로 한다. */
-export async function open(page: Page, over: Partial<GameState> = {}, { settings, speed = 1, seed = 1, fresh }: Options = {}) {
+export async function open(page: Page, over: Partial<GameState> = {}, { settings, speed = 1, seed = 1, fresh, offer }: Options = {}) {
   page.on('pageerror', (e) => { throw e })
+  if (!offer) await page.addInitScript(() => localStorage.setItem('guard-dog-cloud-offered', '1'))
   if (!fresh) {
     const base = newGame(Date.now(), 1)
     const state = { ...base, welcomed: true, ...over, settings: { ...base.settings, ...settings } }

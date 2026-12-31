@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks'
 import { exportBackup, readBackup } from '../../app/backup'
 import type { Settings as SettingsState } from '../../core/state'
 import { Dialog } from '../Dialog'
+import { ago } from '../format'
 import { useGame } from '../game-context'
 import { CARD_STYLES } from '../labels'
 import { Choice, Toggle } from '../Toggle'
@@ -17,9 +18,10 @@ const SWITCHES: [Switches, string, string][] = [
 ]
 
 export function Settings() {
-  const { state, dispatch, show } = useGame()
+  const { state, store, cloud, at, dispatch, show } = useGame()
   const [problem, setProblem] = useState('')
   const { settings } = state
+  const { rescue } = store
   const set = (s: Partial<SettingsState>) => dispatch({ type: 'set', settings: s })
   const load = async (input: HTMLInputElement) => {
     const file = input.files?.[0]
@@ -44,12 +46,25 @@ export function Settings() {
         <strong>자동 선택 성향</strong>
         <Choice label="자동 선택 성향" kind="radio" options={CARD_STYLES} value={settings.cardStyle} onChange={(cardStyle) => set({ cardStyle })} />
       </div>
+      {cloud && (
+        <div class="line">
+          <div>
+            <strong>이어하기</strong>
+            <p>{cloud.link ? `켜져 있어요. 마지막 저장: ${ago(at.now - cloud.link.savedAt)}` : '코드를 만들어 두면 다른 기기에서 이어서 할 수 있어요'}</p>
+          </div>
+          <button class="small" aria-label="이어하기 열기" onClick={() => show({ kind: 'cloud' })}>열기</button>
+        </div>
+      )}
       <div class="line backup">
-        <div><strong>백업</strong><p>기록은 이 기기에만 저장돼요. 폰을 바꾸기 전에 파일로 옮겨 두세요</p></div>
+        <div>
+          <strong>백업</strong>
+          <p>{cloud?.link ? '파일로도 남겨 둘 수 있어요' : '기록은 이 기기에만 저장돼요. 폰을 바꾸기 전에 파일로 옮겨 두세요'}</p>
+        </div>
         <div class="pair-buttons">
           <button onClick={() => exportBackup(state, new Date())}>백업 만들기</button>
           <label class="button">백업 불러오기<input type="file" accept=".json,application/json" onChange={(e) => load(e.currentTarget)} /></label>
         </div>
+        {rescue && <button class="text" onClick={() => show({ kind: 'import', backup: rescue, rescue: true })}>바꾸기 전의 이전 기록 되살리기</button>}
         {problem && <p class="problem" role="alert">{problem}</p>}
       </div>
       <button class="main" onClick={() => show(null)}>닫기</button>

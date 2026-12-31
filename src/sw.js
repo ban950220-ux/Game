@@ -31,6 +31,8 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const { method, mode, url } = e.request
   if (method !== 'GET' || !url.startsWith(self.registration.scope)) return
+  // 이어하기 기록은 받아 두지 않는다
+  if (new URL(url).pathname.startsWith('/api/')) return
   const key = mode === 'navigate' ? self.registration.scope : e.request
   // 서버가 Vary를 붙이면 받아 둔 것과 다른 요청으로 보고 못 찾는다. 우리 파일은 요청에 따라 달라지지 않으니 무시한다
   e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreVary: true })).then((hit) => hit ?? fetch(e.request)))

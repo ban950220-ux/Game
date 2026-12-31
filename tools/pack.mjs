@@ -18,13 +18,13 @@ names.forEach((name, i) => {
   imports.push(`import f${i} from './files/${i}.bin'`)
   entries.push(`  ${JSON.stringify(name)}: { body: f${i}, hash: '${createHash('sha256').update(readFileSync(from)).digest('hex').slice(0, 16)}' },`)
 })
-writeFileSync(join(OUT, 'index.js'), `import { serve } from '../hosting/worker.ts'
+writeFileSync(join(OUT, 'index.js'), `import { handle } from '../hosting/worker.ts'
 ${imports.join('\n')}
 
 const files = {
 ${entries.join('\n')}
 }
 
-export default { fetch: (request) => serve(request, files) }
+export default { fetch: (request, env) => handle(request, files, env.DB, Date.now()) }
 `)
 console.log(`파일 ${names.length}개를 ${OUT}에 담았다`)

@@ -1,8 +1,10 @@
 {
-  // 빌드한 파일을 서버 코드에 담아 올린다(tools/pack.mjs). 기록은 각자 기기에만 남고 서버는 아무것도 저장하지 않는다
+  // 빌드한 파일을 서버 코드에 담아 올린다(tools/pack.mjs). 이어하기를 켠 사람의 기록만 DB(D1)에 저장한다
   "name": "guard-dog",
   "main": "dist-worker/index.js",
   "compatibility_date": "2026-12-30",
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  // 표는 hosting/schema.sql로 만든다
+  "d1_databases": [{ "binding": "DB", "database_name": "guard-dog" }]
 }
