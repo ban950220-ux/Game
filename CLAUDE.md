@@ -11,7 +11,7 @@
 - `npm run compare` - 같은 힘으로 붙여 장소와 보스 견주기. `-- team`은 동료, `-- gear`는 총과 방석
 - `npm run build:single` - 파일 하나로 된 게임(`dist-single/index.html`)
 - `CLOUDFLARE_ACCOUNT_ID=... npm run deploy` - Cloudflare Workers(`guard-dog`)에 올리기. 하기 전에 확인받고 `docs/deploy.md`의 목록을 따른다
-- `python3 tools/sprites/build.py` - 캐릭터 그림 다시 만들기(강아지에 겹치는 장비는 `gear.py`), `node tools/icons.mjs` - 앱 아이콘 다시 만들기
+- `python3 tools/sprites/build.py` - 캐릭터 그림 다시 만들기(강아지와 동료는 `friends.py`, 강아지에 겹치는 장비는 `gear.py`, 적은 `characters.py`와 `places.py`), `node tools/icons.mjs` - 앱 아이콘 다시 만들기
 
 ## 구조
 
@@ -59,6 +59,8 @@
 - 막힌 사람 수(`npm run balance`)는 우연히 많이 흔들린다(240명으로도 ±5명). 이 숫자로 비교할 때는 240명으로 재고(8분쯤), 뽑기 쪽 숫자를 바꾸면 두 달(`-- 60 6`)도 함께 본다
 - Cloudflare 정적 파일(`assets`) 설정으로 바꾸지 않는다. 클라우드 세션에서는 인증 값이 바뀌어 올리기가 401로 실패한다
 - 게임 주소는 계정 이름이 들어 있어서 저장소에 적지 않는다
+- 강아지와 동료는 둥근 모양, 큰 눈, 발그레한 볼로 그린다. 뾰족한 털과 화난 눈썹은 쓰지 않는다. 적은 일부러 심술궂게 둔다
+- 그림을 고친 뒤 `git status`에 고치지 않은 그림이 나오면 그림 도구(`draw.py`)가 함께 바뀐 것이다
 - 카드가 뜬 뒤 0.35초 동안의 누름은 일부러 무시한다(`aria-disabled`)
 
 ## 문서

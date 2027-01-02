@@ -21,6 +21,7 @@ class Base:
 
 class Vec(Base):
     """shape는 외곽선과 그림자가 있는 면, flat=True면 단색 면, line은 선."""
+    shade, slide, ground = .26, '-4,-6', '.28'  # 그늘의 진하기와 자리, 바닥 그림자의 진하기
 
     def __init__(s):
         super().__init__(); s.o = []; s.defs = []; s.n = 0
@@ -33,11 +34,16 @@ class Vec(Base):
             s.g(f'<path d="{d}" fill="{c}"' + (f' opacity="{op}"' if op != 1 else '') + '/>'); return
         s.n += 1; i = f'c{s.n}'
         s.defs.append(f'<clipPath id="{i}"><path d="{d}"/></clipPath>')
-        s.g(f'<path d="{d}" fill="{dark(c, .26)}"/><g clip-path="url(#{i})"><path d="{d}" fill="{c}" transform="translate(-4,-6)"/></g>'
+        s.g(f'<path d="{d}" fill="{dark(c, s.shade)}"/><g clip-path="url(#{i})"><path d="{d}" fill="{c}" transform="translate({s.slide})"/></g>'
             f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{sw}" stroke-linejoin="round"/>')
 
     def line(s, d, c, w):
         s.g(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>')
 
     def shadow(s, cx, cy, rx, ry):
-        s.g(f'<path d="{ell(cx, cy, rx, ry)}" fill="#2c1236" opacity=".28"/>')
+        s.g(f'<path d="{ell(cx, cy, rx, ry)}" fill="#2c1236" opacity="{s.ground}"/>')
+
+
+class Soft(Vec):
+    """강아지와 동료. 그늘이 옅어 부드러워 보인다."""
+    shade, slide, ground = .2, '-3,-6', '.18'

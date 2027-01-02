@@ -1,8 +1,9 @@
 """장비 그림. 총은 손잡이가 (0, 0) 근처이고 총구가 오른쪽이다."""
 import math
 
-from characters import W, dog_paw, pistol, shotgun
+from characters import pistol, shotgun
 from draw import INK, dark, ell, rr
+from friends import W, dog_paw
 
 CREAM = '#fffaf0'
 
@@ -92,7 +93,7 @@ def pressure(r):
         for i in range(5 - j % 2): x = (i - (4 - j % 2) / 2) * 20; r.shape(ell(x, y, 7, 6.4), '#e4f7b8', sw=3); r.shape(ell(x - 2, y - 2, 2.2, 1.8), '#ffffff', flat=True)
 
 
-# 강아지 위에 겹쳐 그리는 것. 자리는 characters.dog와 같다
+# 강아지 위에 겹쳐 그리는 것. 자리는 friends.dog와 같다
 def neck_none(r):
     """스카프가 없으면 파란 목줄과 뼈다귀 이름표"""
     r.shape("M-37,64 C-22,82 22,82 37,64 L36,73 C18,91 -18,91 -36,73 Z", '#3b7dd8'); r.shape(ell(0, 92, 9, 9), '#ffd34d', sw=4)

@@ -4,7 +4,7 @@
 
 혼자, 또는 가까운 사람들과 즐기려고 만드는 비영리 게임입니다.
 
-![작은 전투 화면, 크게 본 전투, 설정](docs/images/stage5.png)
+![전투, 승리, 팀 고르기, 쉬는 동안 모은 골드](docs/images/cute-stage.png)
 
 ## 해보기
 
@@ -30,6 +30,7 @@
 - [2차 버전 개발 계획](docs/superpowers/plans/2026-12-31-guard-dog-v2.md)
 - [3차 버전 설계](docs/superpowers/specs/2026-12-31-guard-dog-v3-design.md)
 - [3차 버전 개발 계획](docs/superpowers/plans/2026-12-31-guard-dog-v3.md)
+- [캐릭터 그림 바꾸기](docs/superpowers/specs/2027-01-02-cuter-characters-design.md)
 - [인터넷에 올리기 확인 목록](docs/deploy.md)
 - [개발 기록](docs/progress.md)
 - [성장 속도 맞추기](docs/balance.md)

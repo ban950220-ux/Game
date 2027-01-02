@@ -6,9 +6,10 @@
 from pathlib import Path
 
 import characters as c
+import friends as f
 import gear as g
 import places as p
-from draw import Vec
+from draw import Soft, Vec
 
 ASSETS = Path(__file__).resolve().parents[2] / 'src' / 'assets'
 OUT = ASSETS / 'sprites'
@@ -16,21 +17,21 @@ SIZE, FOOT = 512, 480
 
 # 이름: (그리는 함수, 발끝 높이, 512 안에 담을 폭)
 UNITS = {
-    'cat': (c.cat, 75, 170),
-    'owl': (c.owl, 77, 170),
-    'chick': (c.chick, 62, 180),
-    'mole': (c.mole, 78, 180),
-    'sparrow': (c.sparrow, 66, 170),
-    'worm': (c.worm, 76, 175),
-    'raccoon': (c.raccoon, 76, 175),
-    'gorilla': (c.gorilla, 82, 180),
-    'turtle': (c.turtle, 65, 170),
-    'vacuum': (c.vacuum, 46, 175),
-    'fox': (c.fox, 78, 175),
-    'parrot': (c.parrot, 78, 185),
-    'hedgehog': (c.hedgehog, 74, 185),
-    'squirrel': (c.squirrel, 78, 180),
-    'duck': (c.duck, 75, 185),
+    'cat': (f.cat, 75, 170),
+    'owl': (f.owl, 77, 170),
+    'chick': (f.chick, 62, 180),
+    'mole': (f.mole, 78, 180),
+    'sparrow': (f.sparrow, 66, 170),
+    'worm': (f.worm, 76, 175),
+    'raccoon': (f.raccoon, 76, 175),
+    'gorilla': (f.gorilla, 82, 180),
+    'turtle': (f.turtle, 65, 170),
+    'vacuum': (f.vacuum, 46, 175),
+    'fox': (f.fox, 78, 175),
+    'parrot': (f.parrot, 78, 185),
+    'hedgehog': (f.hedgehog, 74, 185),
+    'squirrel': (f.squirrel, 78, 180),
+    'duck': (f.duck, 75, 185),
 }
 # 가운데가 (0, 0)인 그림: (그리는 함수, 담을 폭)
 ITEMS = {
@@ -100,7 +101,7 @@ ROOMS = {
 def dogs():
     """강아지 몸과, 그 위에 겹치는 목에 두른 것과 총. 장비마다 한 장이면 된다."""
     idle, win = (112, 300), (128, 330)
-    out = {'dog-idle': (c.dog, *idle), 'dog-worry': (lambda r: c.dog(r, 'sly'), *idle), 'dog-win': (c.dog_joy, *win), 'dog-nap': (c.dog_nap, 78, 260)}
+    out = {'dog-idle': (f.dog, *idle), 'dog-worry': (lambda r: f.dog(r, 'worry'), *idle), 'dog-win': (f.dog_joy, *win), 'dog-nap': (f.dog_nap, 78, 260)}
     for kind, draw in g.NECKS.items():
         out[f'dog-neck-{kind}'] = (g.worn(draw), *idle)
         out[f'dog-win-neck-{kind}'] = (draw, *win)
@@ -110,8 +111,8 @@ def dogs():
     return out
 
 
-def svg(draw, foot, box):
-    r = Vec()
+def svg(draw, foot, box, kind=Vec):
+    r = kind()
     k = SIZE / box
     r.push(SIZE / 2, FOOT - foot * k, k)
     draw(r)
@@ -126,7 +127,7 @@ def wrap(r, w, h):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob('*.svg'): old.unlink()
-    files = {name: svg(*spec) for name, spec in {**dogs(), **UNITS}.items()}
+    files = {name: svg(*spec, Soft) for name, spec in {**dogs(), **UNITS}.items()}
     for name, (draw, box) in ITEMS.items():
         files[name] = svg(draw, (FOOT - SIZE / 2) * box / SIZE, box)
     for name, (draw, foot, box) in ENEMIES.items():
